@@ -1,0 +1,6 @@
+{
+  "name": "chrome-wifi-guard",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test tests/guard.test.mjs"}
+}

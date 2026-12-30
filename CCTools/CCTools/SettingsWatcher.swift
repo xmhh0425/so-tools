@@ -7,7 +7,6 @@ final class SettingsWatcher {
     private let logger = Logger(subsystem: "com.cc-tools", category: "SettingsWatcher")
     private let fileURL: URL
     private var source: DispatchSourceFileSystemObject?
-    private var fileDescriptor: Int32 = -1
     private let queue = DispatchQueue(label: "com.cc-tools.settings-watch")
     private var debounceWork: DispatchWorkItem?
     private var retryWork: DispatchWorkItem?
@@ -37,10 +36,6 @@ final class SettingsWatcher {
             self.debounceWork = nil
             self.source?.cancel()
             self.source = nil
-            if self.fileDescriptor >= 0 {
-                close(self.fileDescriptor)
-                self.fileDescriptor = -1
-            }
         }
     }
 
@@ -66,11 +61,7 @@ final class SettingsWatcher {
     // MARK: - Private
 
     private func establish() {
-        // Close any existing fd
-        if fileDescriptor >= 0 {
-            close(fileDescriptor)
-            fileDescriptor = -1
-        }
+        // The source cancel handler owns its fd; never close it twice.
         source?.cancel()
         source = nil
 
@@ -90,7 +81,6 @@ final class SettingsWatcher {
         }
 
         retryCount = 0
-        fileDescriptor = fd
 
         let src = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd,
@@ -112,10 +102,7 @@ final class SettingsWatcher {
     }
 
     private func handleFileEvent(flags: DispatchSource.FileSystemEvent) {
-        if isSelfWriting {
-            logger.debug("Ignoring self-write")
-            return
-        }
+        let shouldNotify = !isSelfWriting
 
         if flags.contains(.delete) || flags.contains(.rename) {
             // Inode replaced (atomic write). Re-establish on the new inode.
@@ -123,9 +110,9 @@ final class SettingsWatcher {
             retryCount = 0
             queue.asyncAfter(deadline: .now() + 0.05) { [weak self] in
                 self?.establish()
-                self?.scheduleCallback()
+                if shouldNotify { self?.scheduleCallback() }
             }
-        } else {
+        } else if shouldNotify {
             scheduleCallback()
         }
     }

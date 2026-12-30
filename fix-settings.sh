@@ -6,59 +6,73 @@
 #       本脚本读取当前配置 → 合并回所需字段 → 原子写回。
 #
 # 特性：
-#   - 幂等：可重复执行，不产生重复 hook（按脚本文件名去重）
+#   - 幂等：兼容 HTTP / command 通知 hook，不重复安装
 #   - 非破坏：保留其他工具/事件的 hook；合并前后都校验 JSON
 #   - 安全：写入前生成 .bak 备份，临时文件 + 原子 mv 替换
 #   - 自定位：从脚本自身位置推导仓库路径，移动仓库后仍可用
 set -euo pipefail
 
-SETTINGS="$HOME/.claude/settings.json"
+SETTINGS="${CC_TOOLS_SETTINGS_PATH:-$HOME/.claude/settings.json}"
 
-# 脚本所在目录即 so-cc-tools 仓库根目录（本脚本放在仓库根目录）
+# 脚本所在目录即 so-tools 仓库根目录（本脚本放在仓库根目录）
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-NOTIFY="bash $REPO_DIR/notify/notify-cc-tools.sh"
-STATUSLINE="bash $REPO_DIR/statusline/statusline.sh"
-PRESKILL="bash $REPO_DIR/statusline/hook-pre-skill.sh"
-TRACKER="bash $REPO_DIR/statusline/hook-skill-tracker.sh"
-
 command -v jq >/dev/null 2>&1 || { echo "❌ 需要 jq：brew install jq" >&2; exit 1; }
+NOTIFY=$(jq -nr --arg path "$REPO_DIR/notify/notify-cc-tools.sh" '"bash " + ($path | @sh)')
+STATUSLINE=$(jq -nr --arg path "$REPO_DIR/statusline/statusline.sh" '"bash " + ($path | @sh)')
 
 # 文件不存在则以空对象起步
-[ -f "$SETTINGS" ] || echo '{}' > "$SETTINGS"
+CURRENT='{}'
+if [ -e "$SETTINGS" ]; then CURRENT=$(cat "$SETTINGS"); fi
 
 # 当前内容必须是合法 JSON，否则中止（不覆盖可能损坏的文件）
-if ! jq empty "$SETTINGS" >/dev/null 2>&1; then
-  echo "❌ $SETTINGS 不是合法 JSON，已中止。请先手动检查。" >&2
+if ! jq -e -s 'length == 1 and (.[0] | type == "object" and (.hooks == null or (.hooks | type == "object")))' <<< "$CURRENT" >/dev/null 2>&1; then
+  echo "❌ $SETTINGS 必须是合法 JSON 对象，hooks 必须是对象，已中止。请先手动检查。" >&2
   exit 1
 fi
 
-TMP=$(mktemp)
+mkdir -p "$(dirname "$SETTINGS")"
+TMP=$(mktemp "$SETTINGS.tmp.XXXXXX")
 trap 'rm -f "$TMP"' EXIT
 
 jq \
   --arg sl "$STATUSLINE" \
-  --arg notify "$NOTIFY" \
-  --arg preskill "$PRESKILL" \
-  --arg tracker "$TRACKER" '
-  # 确保某事件下存在我们的 hook：
-  #   先按脚本文件名($id)删掉我们旧的同名条目（兼容 ~/ 与绝对路径两种写法），
-  #   保留其他工具的 hook，再追加一条规范条目。
-  def ensure($event; $matcher; $command; $id):
+  --arg notify "$NOTIFY" '
+  def notify_command:
+    .type == "command" and ((.command // "") | test("(^|[/ ])notify-cc-tools\\.sh([\"\u0027 ]|$)"));
+  def notify_http:
+    .type == "http" and ((.url // "") | test("^http://(127\\.0\\.0\\.1|localhost|\\[::1\\])(:[0-9]+)?/hook/(stop|notification|stopfailure|userpromptsubmit)$"));
+  # 仅移除受管理的 handler，同组其他工具及分组属性保持原样。
+  def prune(matches):
+    map(if (.hooks | type) == "array" then
+      .hooks |= map(select(matches | not))
+      | select(.hooks | length > 0)
+    else . end);
+  def ensure($event; $path):
     .hooks = (.hooks // {})
     | .hooks[$event] = (
         (.hooks[$event] // [])
-        | map(select(((.hooks // []) | map(.command) | join(" ")) | test($id) | not))
-        + [{matcher: $matcher, hooks: [{type: "command", command: $command}]}]
+        | if any(.[]; ((.matcher // "") == "" or .matcher == ".*") and
+            any(.hooks[]?; notify_http and ((.url | endswith($path))))) then
+            prune(notify_command)
+          else
+            prune(notify_command or notify_http)
+            + [{matcher: "", hooks: [{type: "command", command: $notify}]}]
+          end
       );
-  .statusLine = {type: "command", command: $sl, refreshInterval: 5}
-  | ensure("Stop";                ""     ; $notify  ; "notify-cc-tools.sh")
-  | ensure("Notification";        ""     ; $notify  ; "notify-cc-tools.sh")
-  | ensure("StopFailure";         ""     ; $notify  ; "notify-cc-tools.sh")
-  | ensure("UserPromptSubmit";    ""     ; $notify  ; "notify-cc-tools.sh")
-  | ensure("PreToolUse";          "Skill"; $preskill; "hook-pre-skill.sh")
-  | ensure("UserPromptExpansion"; ".*"   ; $tracker ; "hook-skill-tracker.sh")
-' "$SETTINGS" > "$TMP"
+  def remove_legacy($event; $script):
+    if .hooks[$event] then
+      .hooks[$event] |= prune(.type == "command" and ((.command // "") | contains($script)))
+      | if .hooks[$event] == [] then del(.hooks[$event]) else . end
+    else . end;
+  .statusLine = ((.statusLine // {}) + {type: "command", command: $sl, refreshInterval: (.statusLine.refreshInterval // 5)})
+  | ensure("Stop"; "/hook/stop")
+  | ensure("Notification"; "/hook/notification")
+  | ensure("StopFailure"; "/hook/stopfailure")
+  | ensure("UserPromptSubmit"; "/hook/userpromptsubmit")
+  | remove_legacy("PreToolUse"; "hook-pre-skill.sh")
+  | remove_legacy("UserPromptExpansion"; "hook-skill-tracker.sh")
+' <<< "$CURRENT" > "$TMP"
 
 # 校验合并结果，再备份并原子替换
 if ! jq empty "$TMP" >/dev/null 2>&1; then
@@ -66,11 +80,11 @@ if ! jq empty "$TMP" >/dev/null 2>&1; then
   exit 1
 fi
 
-cp "$SETTINGS" "$SETTINGS.bak"
+if [ -f "$SETTINGS" ]; then cp -p "$SETTINGS" "$SETTINGS.bak"; fi
 mv "$TMP" "$SETTINGS"
 trap - EXIT
 
 echo "✅ 已修复：$SETTINGS"
-echo "   备份：    $SETTINGS.bak"
-echo "   已写入：  statusLine + hooks(Stop/Notification/StopFailure/UserPromptSubmit/PreToolUse/UserPromptExpansion)"
+if [ -f "$SETTINGS.bak" ]; then echo "   备份：    $SETTINGS.bak"; fi
+echo "   已写入：  statusLine + hooks(Stop/Notification/StopFailure/UserPromptSubmit)"
 echo "   提示：    若当前会话未立即生效，重开一个 Claude Code 会话即可。"

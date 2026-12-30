@@ -50,24 +50,11 @@ struct ConfigView: View {
 
     private var hasUnsavedChanges: Bool { editorContent != diskContent }
 
-    /// Notification hooks present iff the editor JSON has all three events covered
+    /// Notification hooks present iff the editor JSON has all managed events covered
     /// by either HTTP /hook/ entries or command hooks pointing at notify-cc-tools.sh.
     private var notificationHooksOn: Bool {
-        guard let json = parsedJSON,
-              let hooks = json["hooks"] as? [String: Any] else { return false }
-        return ["Stop", "Notification", "StopFailure"].allSatisfy { event in
-            guard let groups = hooks[event] as? [[String: Any]] else { return false }
-            return groups.contains { group in
-                guard let handlers = group["hooks"] as? [[String: Any]] else { return false }
-                return handlers.contains { h in
-                    let isHTTP = (h["type"] as? String) == "http"
-                        && ((h["url"] as? String)?.contains("/hook/") ?? false)
-                    let isCommand = (h["type"] as? String) == "command"
-                        && ((h["command"] as? String)?.contains("notify-cc-tools") ?? false)
-                    return isHTTP || isCommand
-                }
-            }
-        }
+        guard let json = parsedJSON else { return false }
+        return SettingsManager.notificationHooksPresent(in: json)
     }
 
     private var statusLineOn: Bool {
@@ -425,48 +412,7 @@ struct ConfigView: View {
     }
 
     private func setNotificationHooks(in json: inout [String: Any], enabled: Bool) {
-        var hooks = json["hooks"] as? [String: Any] ?? [:]
-        let port = coordinator.settings.port
-        let mapping: [(event: String, path: String)] = [
-            ("Stop", "stop"),
-            ("Notification", "notification"),
-            ("StopFailure", "stopfailure"),
-            ("UserPromptSubmit", "userpromptsubmit"),
-        ]
-
-        for (event, path) in mapping {
-            var eventGroups = hooks[event] as? [[String: Any]] ?? []
-            // Drop any existing /hook/ HTTP entry AND command-type
-            // notify-cc-tools entries for dedup.
-            eventGroups.removeAll { group in
-                guard let handlers = group["hooks"] as? [[String: Any]] else { return false }
-                return handlers.contains { h in
-                    let isHookHTTP = (h["type"] as? String) == "http"
-                        && ((h["url"] as? String)?.contains("/hook/") ?? false)
-                    let isCommandNotify = (h["type"] as? String) == "command"
-                        && ((h["command"] as? String)?.contains("notify-cc-tools") ?? false)
-                    return isHookHTTP || isCommandNotify
-                }
-            }
-            if enabled {
-                let url = "http://127.0.0.1:\(port)/hook/\(path)"
-                eventGroups.append([
-                    "matcher": "",
-                    "hooks": [["type": "http", "url": url]],
-                ])
-            }
-            if eventGroups.isEmpty {
-                hooks.removeValue(forKey: event)
-            } else {
-                hooks[event] = eventGroups
-            }
-        }
-
-        if hooks.isEmpty {
-            json.removeValue(forKey: "hooks")
-        } else {
-            json["hooks"] = hooks
-        }
+        SettingsManager.setNotificationHooks(in: &json, enabled: enabled, port: coordinator.settings.port)
     }
 
     private func setStatusLine(in json: inout [String: Any], enabled: Bool) {
@@ -474,7 +420,7 @@ struct ConfigView: View {
             // Preserve existing command/refreshInterval if present, otherwise default.
             let existing = json["statusLine"] as? [String: Any]
             let command = (existing?["command"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                ?? "bash ~/AI/so-cc-tools/statusline/statusline.sh"
+                ?? settingsManager.defaultStatusLineCommand
             let interval = existing?["refreshInterval"] as? Int ?? 5
             json["statusLine"] = [
                 "type": "command",
@@ -491,7 +437,7 @@ struct ConfigView: View {
         sl["refreshInterval"] = seconds
         if sl["type"] == nil { sl["type"] = "command" }
         if sl["command"] == nil {
-            sl["command"] = "bash ~/AI/so-cc-tools/statusline/statusline.sh"
+            sl["command"] = settingsManager.defaultStatusLineCommand
         }
         json["statusLine"] = sl
     }

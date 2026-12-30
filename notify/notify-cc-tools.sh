@@ -4,9 +4,10 @@
 #
 # Port resolution: reads ~/.config/cc-tools/port (written by the app),
 # falls back to 18765 (the default).
+set -euo pipefail
 
-INPUT=$(cat 2>/dev/null)
-EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // ""' 2>/dev/null)
+INPUT=$(cat 2>/dev/null) || exit 0
+EVENT=$(printf '%s' "$INPUT" | jq -er '.hook_event_name // empty' 2>/dev/null) || exit 0
 
 case "$EVENT" in
   Stop)             ENDPOINT="/hook/stop" ;;
@@ -16,14 +17,18 @@ case "$EVENT" in
   *)                exit 0 ;;
 esac
 
-PORT_FILE="$HOME/.config/cc-tools/port"
+PORT_FILE="${CC_TOOLS_PORT_FILE:-$HOME/.config/cc-tools/port}"
+PORT=18765
 if [ -f "$PORT_FILE" ] && [ -r "$PORT_FILE" ]; then
-  PORT=$(tr -d '[:space:]' < "$PORT_FILE")
+  CANDIDATE=$(tr -d '[:space:]' < "$PORT_FILE")
+  if [[ "$CANDIDATE" =~ ^[0-9]{1,5}$ ]] && (( 10#$CANDIDATE > 0 && 10#$CANDIDATE <= 65535 )); then
+    PORT=$((10#$CANDIDATE))
+  fi
 fi
-PORT="${PORT:-18765}"
 
 curl -s -o /dev/null -X POST "http://127.0.0.1:${PORT}${ENDPOINT}" \
+  --noproxy '*' --connect-timeout 1 --max-time 2 \
   -H "Content-Type: application/json" \
-  -d "$INPUT" 2>/dev/null &
+  --data-binary "$INPUT" >/dev/null 2>&1 &
 
 exit 0
