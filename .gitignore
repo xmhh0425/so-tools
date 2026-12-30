@@ -1,6 +1,9 @@
 *.log
 .env
 .claude/
+.build/
+__pycache__/
+*.py[cod]
 
 # Xcode
 *.xcodeproj/xcuserdata/

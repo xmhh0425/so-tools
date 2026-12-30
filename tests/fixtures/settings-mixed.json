@@ -1,0 +1,30 @@
+{
+  "env": {"CUSTOM_SETTING": "preserve-me"},
+  "statusLine": {"type": "command", "command": "bash /custom/statusline.sh", "refreshInterval": 9, "padding": 2},
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "",
+        "custom": "preserve-group",
+        "hooks": [
+          {"type": "command", "command": "bash '/old project/notify/notify-cc-tools.sh'"},
+          {"type": "command", "command": "other-tool --stop", "timeout": 12},
+          {"type": "http", "url": "https://example.invalid/hook/stop"}
+        ]
+      },
+      {"matcher": "", "hooks": [{"type": "http", "url": "http://127.0.0.1:18765/hook/stop", "timeout": 4}]}
+    ],
+    "Notification": [
+      {"matcher": "permission_prompt", "hooks": [{"type": "command", "command": "bash /old/notify/notify-cc-tools.sh"}, {"type": "command", "command": "other-tool --permission"}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "Skill", "custom": "preserve-legacy-group", "hooks": [{"type": "command", "command": "bash /old/statusline/hook-pre-skill.sh"}, {"type": "command", "command": "other-tool --skill"}]}
+    ],
+    "UserPromptExpansion": [
+      {"matcher": ".*", "hooks": [{"type": "command", "command": "bash /old/statusline/hook-skill-tracker.sh"}]}
+    ],
+    "SessionStart": [
+      {"matcher": "", "hooks": [{"type": "command", "command": "other-tool --start"}]}
+    ]
+  }
+}

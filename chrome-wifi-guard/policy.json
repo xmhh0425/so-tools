@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "blockedSSIDs": ["ZYQ"],
+  "targetProfile": "Profile 1",
+  "targetAccount": "laver.russia@gmail.com",
+  "heartbeatTimeoutMs": 8000
+}
