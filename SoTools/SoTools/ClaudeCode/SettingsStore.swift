@@ -21,7 +21,9 @@ final class SettingsStore {
     init(manager: SettingsManager = SettingsManager(), defaults: UserDefaults = .standard) {
         self.manager = manager
         self.defaults = defaults
-        self.autoFixOnDrift = defaults.bool(forKey: "autoFixOnDrift")
+        let previous = defaults.persistentDomain(forName: "com.cc-tools.app")
+        self.autoFixOnDrift = defaults.object(forKey: "autoFixOnDrift") as? Bool
+            ?? previous?["autoFixOnDrift"] as? Bool ?? false
         watcher = SettingsWatcher(fileURL: manager.settingsPath)
         manager.watcher = watcher
         watcher.onChange = { [weak self] in self?.externalChange() }

@@ -10,7 +10,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = ROOT / '.build/Chrome WiFi Guard.app/Contents/MacOS/ChromeWiFiGuard'
+BINARY = ROOT.parent / '.build/dist/So Tools.app/Contents/MacOS/SoTools'
 
 
 class NativeBridgeTests(unittest.TestCase):
@@ -31,8 +31,8 @@ class NativeBridgeTests(unittest.TestCase):
             self.process.stderr.close()
         self.directory.cleanup()
 
-    def start(self):
-        self.process = subprocess.Popen([str(BINARY), '--native-host', '--test-state-file', str(self.state)],
+    def start(self, mode='--native-host'):
+        self.process = subprocess.Popen([str(BINARY), mode, '--test-state-file', str(self.state)],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
     def write_state(self, **changes):
@@ -75,10 +75,35 @@ class NativeBridgeTests(unittest.TestCase):
         self.start()
         self.assertEqual(self.message()['verdict'], 'blocked')
 
+    def test_chrome_origin_uses_headless_bridge_and_preserves_revision(self):
+        self.write_state(helperInstance='menu', revision=13, additionalBlockedSSIDs=['Test Home'])
+        self.start('chrome-extension://lphkbhcknlidbkacphibjmdpmleccilj/')
+        message = self.message()
+        self.assertEqual(message['helperInstance'], 'menu')
+        self.assertEqual(message['revision'], 13)
+        self.assertEqual(message['verdict'], 'blocked')
+        self.assertEqual(message['blockedSSIDs'], ['ZYQ', 'Test Home'])
+
+    def test_invalid_local_policy_never_allows(self):
+        self.write_state(additionalBlockedSSIDs='Test Home')
+        self.start()
+        self.assertEqual(self.message()['verdict'], 'unknown')
+
+    def test_stale_uptime_is_unknown_even_with_current_wall_clock(self):
+        self.write_state(uptimeMs=(time.monotonic() - 20) * 1000)
+        self.start()
+        self.assertEqual(self.message()['reason'], 'helper_stale')
+
     def test_stale_state_is_unknown(self):
         self.write_state(updatedAtMs=(time.time() - 20) * 1000)
         self.start()
         self.assertEqual(self.message()['reason'], 'helper_stale')
+
+    def test_deliberate_quit_stays_blocked_without_triggering_auto_launch(self):
+        self.write_state(verdict='unknown', reason='helper_stopped', ssids=[],
+                         updatedAtMs=(time.time() - 20) * 1000)
+        self.start()
+        self.assertEqual(self.message()['reason'], 'helper_stopped')
 
     def test_empty_ssid_never_allows(self):
         self.write_state(ssids=[])

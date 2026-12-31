@@ -23,6 +23,10 @@ struct MenuBarView: View {
                          icon: "terminal", tint: .orange) {
                 coordinator.open(.config)
             }
+            MenuShortcut(title: "Chrome · " + coordinator.network.snapshot.networkName,
+                         detail: coordinator.network.rules.rawValue, icon: "wifi", tint: .blue) {
+                coordinator.open(.network)
+            }
             Divider().padding(.horizontal, 8)
             HStack {
                 Button("打开管理中心") { coordinator.open(.overview) }

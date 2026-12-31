@@ -3,9 +3,10 @@ import argparse
 import contextlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import os
 from pathlib import Path
 import shlex
+import shutil
+import struct
 import tempfile
 import threading
 import time
@@ -14,9 +15,9 @@ from playwright.sync_api import sync_playwright
 from websockets.sync.server import serve
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / '.build'
-BINARY = BUILD / 'Chrome WiFi Guard.app/Contents/MacOS/ChromeWiFiGuard'
-EXTENSION = BUILD / 'extension'
+BUILD = ROOT.parent / '.build'
+BINARY = BUILD / 'dist/So Tools.app/Contents/MacOS/SoTools'
+EXTENSION = BUILD / 'dist/extension'
 DEFAULT_BROWSER = Path.home() / '.cache/puppeteer/chrome/mac_arm-148.0.7778.167/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
 
 
@@ -32,14 +33,16 @@ class StateFixture:
         self.path = path
         self.state = {'verdict': 'unknown', 'reason': 'location_required', 'ssids': []}
         self.enabled = True
+        self.revision = 0
         self.stop = threading.Event()
         self.lock = threading.Lock()
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
 
-    def set(self, verdict, reason, ssids):
+    def set(self, verdict, reason, ssids, extra=()):
         with self.lock:
-            self.state = {'verdict': verdict, 'reason': reason, 'ssids': ssids}
+            self.state = {'verdict': verdict, 'reason': reason, 'ssids': ssids,
+                          'additionalBlockedSSIDs': list(extra)}
             self.enabled = True
         self.write()
 
@@ -47,7 +50,9 @@ class StateFixture:
         with self.lock:
             if not self.enabled:
                 return
+            self.revision += 1
             value = {'protocolVersion': 1, 'updatedAtMs': time.time() * 1000,
+                     'helperInstance': 'integration', 'revision': self.revision,
                      'uptimeMs': time.monotonic() * 1000, **self.state}
             temporary = self.path.with_suffix('.tmp')
             temporary.write_text(json.dumps(value))
@@ -113,12 +118,23 @@ def main():
                         context.close()
             lifetime.callback(close_browser)
             root = Path(temporary)
+            # Chrome generates an indexed ruleset in the unpacked extension directory.
+            extension = shutil.copytree(EXTENSION, root / 'extension')
             profile = root / 'profile'
             manifest_path = profile / 'NativeMessagingHosts/com.local.chrome_wifi_guard.json'
             manifest_path.parent.mkdir(parents=True)
             state_path = root / 'state.json'
             bridge = root / 'bridge.sh'
-            bridge.write_text('#!/bin/sh\nexec ' + shlex.quote(str(BINARY)) + ' --native-host --test-state-file ' + shlex.quote(str(state_path)) + ' "$@"\n')
+            commands = root / 'commands.bin'
+            origin = f'chrome-extension://{extension_id()}/'
+            # Keep Chrome's actual first argument and capture acknowledgements on stdin.
+            # Test mode suppresses GUI launches and interprocess messages to a real app.
+            bridge.write_text(
+                '#!/bin/sh\n'
+                f'[ "$1" = {shlex.quote(origin)} ] || exit 2\n'
+                f'/usr/bin/tee -a {shlex.quote(str(commands))} | '
+                f'{shlex.quote(str(BINARY))} "$@" --test-state-file {shlex.quote(str(state_path))}\n'
+            )
             bridge.chmod(0o700)
             manifest_path.write_text(json.dumps({
                 'name': 'com.local.chrome_wifi_guard', 'description': 'Temporary loopback-only fixture',
@@ -131,7 +147,7 @@ def main():
             # ephemeral, so persistence is tested separately using the CfT loader.
             cdp_loader = '/Applications/Google Chrome.app/' in str(args.browser)
             loading_args = ['--enable-unsafe-extension-debugging'] if cdp_loader else [
-                f'--disable-extensions-except={EXTENSION}', f'--load-extension={EXTENSION}']
+                f'--disable-extensions-except={extension}', f'--load-extension={extension}']
             report['loader'] = 'ephemeral CDP test loader' if cdp_loader else 'CfT command line'
             browser_args = [*loading_args, '--no-proxy-server', '--disable-background-networking',
                             '--disable-component-update', '--disable-sync']
@@ -144,7 +160,7 @@ def main():
                         ignore_default_args=['--disable-extensions'], args=browser_args)
                     if cdp_loader and not extension_loaded:
                         session = launched.browser.new_browser_cdp_session()
-                        session.send('Extensions.loadUnpacked', {'path': str(EXTENSION)})
+                        session.send('Extensions.loadUnpacked', {'path': str(extension)})
                         session.detach()
                         extension_loaded = True
                     return launched
@@ -168,6 +184,23 @@ def main():
                         page.wait_for_timeout(100)
                     raise AssertionError(f'Status did not become {verdict}/{reason}: {latest}')
 
+                def wait_command(**expected):
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        data = commands.read_bytes()
+                        index = 0
+                        while index + 4 <= len(data):
+                            size, = struct.unpack_from('<I', data, index)
+                            index += 4
+                            if index + size > len(data):
+                                break
+                            command = json.loads(data[index:index + size])
+                            if all(command.get(key) == value for key, value in expected.items()):
+                                return command
+                            index += size
+                        page.wait_for_timeout(50)
+                    raise AssertionError(f'Chrome did not send {expected}')
+
                 def navigation_blocked(url):
                     try:
                         page.goto(url, timeout=5000)
@@ -179,7 +212,20 @@ def main():
                 wait_status('unknown', 'location_required')
                 record('unknown_location_blocks_navigation', passed=navigation_blocked(base + '/probe/startup-blocked'))
                 fixture.set('allow', 'other_network', ['Test Home'])
+                current = wait_status('allow')
+                wait_command(type='rules_applied', applied=True, helperInstance='integration',
+                             revision=current['revision'], verdict='allow')
+                popup = context.new_page()
+                popup.goto(origin + 'popup.html')
+                popup.get_by_text('允许网页联网', exact=True).wait_for(timeout=5000)
+                assert popup.locator('#ssid').inner_text() == 'Test Home'
+                assert popup.locator('header img').evaluate('img => img.naturalWidth') == 48
+                popup.locator('#recheck').click()
+                wait_command(type='refresh')
+                popup.locator('#setup').click()
+                wait_command(type='open_setup')
                 wait_status('allow')
+                record('popup_actions_and_allow_confirmation', passed=True)
                 page.goto(base + '/app', timeout=5000)
                 allowed = page.evaluate('async () => (await fetch("/probe/allowed")).status')
                 assert allowed == 200
@@ -187,7 +233,12 @@ def main():
                 page.evaluate('async () => {await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;}')
                 page.evaluate('url => new Promise((resolve,reject)=>{window.replies=[];window.ws=new WebSocket(url);window.ws.onopen=()=>resolve(true);window.ws.onerror=reject;window.ws.onmessage=e=>window.replies.push(e.data);})', ws_url)
                 fixture.set('blocked', 'protected_network', ['ZYQ'])
-                wait_status('blocked')
+                current = wait_status('blocked')
+                wait_command(type='rules_applied', applied=True, helperInstance='integration',
+                             revision=current['revision'], verdict='blocked')
+                popup.get_by_text('已阻止新请求', exact=True).wait_for(timeout=5000)
+                assert popup.locator('#ssid').inner_text() == 'ZYQ'
+                record('popup_and_block_confirmation', passed=True)
                 fetched = page.evaluate('async () => {try{await fetch("/probe/fetch-blocked");return true;}catch(_){return false;}}')
                 assert fetched is False
                 record('zyq_blocks_fetch', passed=True)
@@ -204,6 +255,14 @@ def main():
                 wait_status('allow')
                 assert page.evaluate('async () => (await fetch("/probe/reallowed")).status') == 200
                 record('leaving_zyq_restores_requests', passed=True)
+                fixture.set('allow', 'other_network', ['Test Home'], extra=['Test Home'])
+                wait_status('blocked', 'protected_network')
+                popup.get_by_text('ZYQ、Test Home', exact=True).wait_for(timeout=5000)
+                assert not page.evaluate('async () => {try {await fetch("/probe/extra-blocked"); return true;} catch (_) {return false;}}')
+                record('additional_ssid_overrides_allow', passed=True)
+                popup.close()
+                fixture.set('allow', 'other_network', ['Test Home'])
+                wait_status('allow')
                 with fixture.lock:
                     fixture.enabled = False
                 wait_status('unknown', 'helper_stale', timeout=14000)

@@ -1,0 +1,94 @@
+import Foundation
+
+struct NetworkPolicy: Decodable {
+    let version: Int
+    let blockedSSIDs: [String]
+    let targetProfile: String
+    let targetAccount: String
+    let heartbeatTimeoutMs: Double
+
+    static func validSSID(_ name: String) -> Bool {
+        (1...32).contains(name.utf8.count)
+    }
+
+    static var bundled: NetworkPolicy? {
+        guard let url = Bundle.main.url(forResource: "policy", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let policy = try? JSONDecoder().decode(NetworkPolicy.self, from: data),
+              policy.version == 1, !policy.blockedSSIDs.isEmpty,
+              policy.blockedSSIDs.allSatisfy(validSSID),
+              (2000...15000).contains(policy.heartbeatTimeoutMs) else { return nil }
+        return policy
+    }
+}
+
+/// Existing installs keep the same TCC identity, state channel and host registration.
+enum NetworkChannel {
+    static let appID = "com.local.chrome-wifi-guard"
+    static let host = "com.local.chrome_wifi_guard"
+    static let support = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/Chrome WiFi Guard", isDirectory: true)
+    static let stateURL = support.appendingPathComponent("status.json")
+    static let refresh = Notification.Name(appID + ".refresh")
+    static let showSettings = Notification.Name(appID + ".setup")
+    static let rulesUpdated = Notification.Name(appID + ".rules")
+}
+
+struct NetworkSnapshot: Equatable {
+    let verdict: String
+    let reason: String
+    let ssids: [String]
+
+    static func unknown(_ reason: String) -> Self {
+        Self(verdict: "unknown", reason: reason, ssids: [])
+    }
+
+    static func evaluate(_ names: [String?], blocked: [String]) -> Self {
+        guard !blocked.isEmpty, blocked.allSatisfy(NetworkPolicy.validSSID) else { return .unknown("invalid_policy") }
+        guard !names.isEmpty else { return .unknown("wifi_off") }
+        let present = names.compactMap { $0 }.filter(NetworkPolicy.validSSID)
+        let ssids = Array(Set(present)).sorted()
+        if ssids.contains(where: blocked.contains) {
+            return Self(verdict: "blocked", reason: "protected_network", ssids: ssids)
+        }
+        guard present.count == names.count else { return .unknown("ssid_unavailable") }
+        return Self(verdict: "allow", reason: "other_network", ssids: ssids)
+    }
+
+    var dictionary: [String: Any] { ["verdict": verdict, "reason": reason, "ssids": ssids] }
+    var networkName: String { ssids.isEmpty ? "未确认" : ssids.joined(separator: "、") }
+
+    var description: String {
+        switch reason {
+        case "other_network": return "已确认当前 WiFi 可用"
+        case "protected_network": return "已连接受限制的 WiFi"
+        case "location_required": return "请允许 So Tools 读取 WiFi 名称"
+        case "location_denied": return "请在系统设置中允许定位访问"
+        case "location_disabled": return "系统定位服务已关闭"
+        case "no_wifi": return "未找到 WiFi 接口"
+        case "wifi_off": return "WiFi 已关闭"
+        case "ssid_unavailable": return "暂时无法读取 WiFi 名称"
+        case "sleeping": return "电脑正在休眠"
+        case "invalid_policy": return "网络策略文件无效"
+        case "write_failed": return "无法保存 WiFi 状态"
+        default: return "正在确认 WiFi 状态"
+        }
+    }
+}
+
+/// Only acknowledge a rule applied to this app instance and the current network.
+enum BrowserRules: String {
+    case waiting = "等待扩展确认"
+    case allowed = "已允许网页联网"
+    case blocked = "已阻止新请求"
+    case failed = "规则更新失败"
+
+    static func confirmation(_ info: [AnyHashable: Any]?, instance: String, revisions: ClosedRange<Int>) -> Self? {
+        guard let info, info["helperInstance"] as? String == instance,
+              let observed = info["revision"] as? Int, revisions.contains(observed),
+              let verdict = info["verdict"] as? String, ["allow", "blocked", "unknown"].contains(verdict),
+              let applied = info["applied"] as? Bool else { return nil }
+        if !applied { return .failed }
+        return verdict == "allow" ? .allowed : .blocked
+    }
+}

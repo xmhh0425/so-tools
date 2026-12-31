@@ -21,6 +21,16 @@ test('protected WiFi takes precedence, including simultaneous interfaces', () =>
   assert.equal(validateSnapshot({...good, verdict: 'unknown', reason: 'location_denied'}, policy, time).verdict, 'unknown');
 });
 
+test('local policy can extend but never replace the packaged list', () => {
+  const extra = {...good, blockedSSIDs: ['Office']};
+  assert.equal(validateSnapshot({...extra, ssids: ['Office']}, policy, time).verdict, 'blocked');
+  assert.equal(validateSnapshot({...extra, ssids: ['ZYQ']}, policy, time).verdict, 'blocked');
+  assert.deepEqual(validateSnapshot(extra, policy, time).blockedSSIDs, ['ZYQ', 'Office']);
+  for (const invalid of ['Home', [''], [42], [null]]) {
+    assert.equal(validateSnapshot({...good, blockedSSIDs: invalid}, policy, time).verdict, 'unknown');
+  }
+});
+
 test('an in-flight allow cannot be the final state after a newer deny', async () => {
   let unblock;
   let started;

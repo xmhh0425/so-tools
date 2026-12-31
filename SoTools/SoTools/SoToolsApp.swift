@@ -4,6 +4,7 @@ import AppKit
 @Observable
 final class AppCoordinator {
     let settings: SettingsStore
+    let network = WiFiMonitor()
     var selectedPage: ManagementPage = .overview
     private let managementWindow = ManagementWindowController()
     @ObservationIgnored var dismissMenu: (() -> Void)?
@@ -23,6 +24,9 @@ final class AppCoordinator {
 enum Main {
     static func main() {
         let arguments = CommandLine.arguments.dropFirst()
+        if arguments.first == "--native-host" || arguments.first?.hasPrefix("chrome-extension://") == true {
+            NativeBridge.start(arguments: CommandLine.arguments)
+        }
         if let mode = arguments.first, ["--repair-settings", "--migrate-settings"].contains(mode) {
             do {
                 let manager = SettingsManager()
@@ -54,9 +58,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusBarController = StatusBarController(coordinator: coordinator)
-        if !CommandLine.arguments.contains("--background") {
+        coordinator.network.onOpenSettings = { [weak self] in self?.coordinator.open(.network) }
+        coordinator.network.start()
+        if CommandLine.arguments.contains("--setup") {
+            coordinator.open(.network)
+        } else if !CommandLine.arguments.contains("--background") {
             coordinator.open(.overview)
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        coordinator.network.stop()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

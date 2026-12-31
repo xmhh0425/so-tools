@@ -20,10 +20,16 @@
 		A10000000000000000000021 /* PanelFocusAutoCloser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000021 /* PanelFocusAutoCloser.swift */; };
 		A10000000000000000000026 /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000026 /* StatusBarController.swift */; };
 		A10000000000000000000005 /* Version.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* Version.swift */; };
+		A1000000000000000000002E /* ExtensionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002E /* ExtensionView.swift */; };
+		A10000000000000000000029 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000029 /* NativeBridge.swift */; };
+		A1000000000000000000002C /* NetworkPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002C /* NetworkPolicy.swift */; };
+		A1000000000000000000002B /* NetworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002B /* NetworkView.swift */; };
+		A1000000000000000000002A /* WiFiMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002A /* WiFiMonitor.swift */; };
 		A10000000000000000000001 /* SoToolsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* SoToolsApp.swift */; };
 		A1000000000000000000000E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000E /* Assets.xcassets */; };
 		A10000000000000000000010 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* AppIcon.icns */; };
 		A10000000000000000000025 /* statusline.sh in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000025 /* statusline.sh */; };
+		A1000000000000000000002D /* policy.json in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002D /* policy.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,10 +46,16 @@
 		A20000000000000000000021 /* PanelFocusAutoCloser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelFocusAutoCloser.swift; sourceTree = "<group>"; };
 		A20000000000000000000026 /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
 		A20000000000000000000005 /* Version.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Version.swift; sourceTree = "<group>"; };
+		A2000000000000000000002E /* ExtensionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionView.swift; sourceTree = "<group>"; };
+		A20000000000000000000029 /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
+		A2000000000000000000002C /* NetworkPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPolicy.swift; sourceTree = "<group>"; };
+		A2000000000000000000002B /* NetworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkView.swift; sourceTree = "<group>"; };
+		A2000000000000000000002A /* WiFiMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiMonitor.swift; sourceTree = "<group>"; };
 		A20000000000000000000001 /* SoToolsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoToolsApp.swift; sourceTree = "<group>"; };
 		A2000000000000000000000E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000000000000000000010 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = archive.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		A20000000000000000000025 /* statusline.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = ../statusline/statusline.sh; sourceTree = SOURCE_ROOT; };
+		A2000000000000000000002D /* policy.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ../chrome-wifi-guard/policy.json; sourceTree = SOURCE_ROOT; };
 		A2000000000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A30000000000000000000001 /* So Tools.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "So Tools.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -56,6 +68,7 @@
 				A1000000000000000000000E /* Assets.xcassets in Resources */,
 				A10000000000000000000010 /* AppIcon.icns in Resources */,
 				A10000000000000000000025 /* statusline.sh in Resources */,
+				A1000000000000000000002D /* policy.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -86,9 +99,11 @@
 				A20000000000000000000001 /* SoToolsApp.swift */,
 				A50000000000000000000004 /* ClaudeCode */,
 				A50000000000000000000005 /* Interface */,
+				A50000000000000000000006 /* Network */,
 				A2000000000000000000000E /* Assets.xcassets */,
 				A20000000000000000000010 /* AppIcon.icns */,
 				A20000000000000000000025 /* statusline.sh */,
+				A2000000000000000000002D /* policy.json */,
 				A2000000000000000000000F /* Info.plist */,
 			);
 			path = SoTools;
@@ -127,6 +142,18 @@
 				A20000000000000000000005 /* Version.swift */,
 			);
 			path = Interface;
+			sourceTree = "<group>";
+		};
+		A50000000000000000000006 /* Network */ = {
+			isa = PBXGroup;
+			children = (
+				A2000000000000000000002E /* ExtensionView.swift */,
+				A20000000000000000000029 /* NativeBridge.swift */,
+				A2000000000000000000002C /* NetworkPolicy.swift */,
+				A2000000000000000000002B /* NetworkView.swift */,
+				A2000000000000000000002A /* WiFiMonitor.swift */,
+			);
+			path = Network;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -195,6 +222,11 @@
 				A10000000000000000000021 /* PanelFocusAutoCloser.swift in Sources */,
 				A10000000000000000000026 /* StatusBarController.swift in Sources */,
 				A10000000000000000000005 /* Version.swift in Sources */,
+				A1000000000000000000002E /* ExtensionView.swift in Sources */,
+				A10000000000000000000029 /* NativeBridge.swift in Sources */,
+				A1000000000000000000002C /* NetworkPolicy.swift in Sources */,
+				A1000000000000000000002B /* NetworkView.swift in Sources */,
+				A1000000000000000000002A /* WiFiMonitor.swift in Sources */,
 				A10000000000000000000001 /* SoToolsApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -284,7 +316,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 26.12;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cc-tools.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.chrome-wifi-guard;
 				PRODUCT_NAME = "So Tools";
 				EXECUTABLE_NAME = SoTools;
 				PRODUCT_MODULE_NAME = SoTools;
@@ -312,7 +344,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 26.12;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cc-tools.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.chrome-wifi-guard;
 				PRODUCT_NAME = "So Tools";
 				EXECUTABLE_NAME = SoTools;
 				PRODUCT_MODULE_NAME = SoTools;

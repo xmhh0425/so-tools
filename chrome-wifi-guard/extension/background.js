@@ -13,6 +13,14 @@ let visibleState = {verdict: 'unknown', reason: 'starting', ssids: [], rulesAppl
 
 async function display(snapshot) {
   visibleState = {...snapshot, updatedAtMs: Date.now()};
+  if (snapshot.helperInstance && Number.isSafeInteger(snapshot.revision)) {
+    try {
+      port?.postMessage({
+        type: 'rules_applied', helperInstance: snapshot.helperInstance, revision: snapshot.revision,
+        verdict: snapshot.verdict, applied: snapshot.rulesApplied && snapshot.reason !== 'rule_error',
+      });
+    } catch (_) { /* onDisconnect revokes the session rule. */ }
+  }
   const allowed = snapshot.verdict === 'allow' && snapshot.rulesApplied;
   const text = snapshot.reason === 'rule_error' ? '!' : allowed ? '通' : '停';
   const color = snapshot.reason === 'rule_error' ? '#9c2b77' : allowed ? '#237a4d' :
@@ -21,7 +29,7 @@ async function display(snapshot) {
     chrome.storage.session.set({status: visibleState}),
     chrome.action.setBadgeText({text}),
     chrome.action.setBadgeBackgroundColor({color}),
-    chrome.action.setTitle({title: `Laver WiFi Guard：${REASONS[snapshot.reason] || snapshot.reason}`}),
+    chrome.action.setTitle({title: `So Tools · ${REASONS[snapshot.reason] || snapshot.reason}`}),
   ]);
 }
 
@@ -38,7 +46,7 @@ function connect() {
   reconnectTimer = undefined;
   if (port) return;
   const epoch = ++connection;
-  lastHeartbeat = 0;
+  lastHeartbeat = Date.now();
   lastSequence = 0;
   hostInstance = null;
   try {
@@ -48,7 +56,7 @@ function connect() {
       if (epoch !== connection || port !== native) return;
       const snapshot = validateSnapshot(message, policy);
       // Reject replayed or reordered messages even on the same native connection.
-      if (hostInstance !== null && (message.hostInstance !== hostInstance || message.sequence <= lastSequence)) {
+      if (hostInstance !== null && (message?.hostInstance !== hostInstance || message.sequence <= lastSequence)) {
         void deny('invalid_message');
         return;
       }
@@ -60,12 +68,12 @@ function connect() {
       lastSequence = message.sequence;
       lastHeartbeat = Date.now();
       reconnectDelay = 1000;
-      void controller.set(snapshot);
+      void controller.set({...snapshot, helperInstance: message.helperInstance, revision: message.revision});
     });
     native.onDisconnect.addListener(() => {
       // Reading lastError consumes Chrome's diagnostic without treating it as state.
       const diagnostic = chrome.runtime.lastError?.message;
-      if (diagnostic) console.warn('WiFi Guard native connection:', diagnostic);
+      if (diagnostic) console.warn('So Tools native connection:', diagnostic);
       if (epoch !== connection || port !== native) return;
       port = null;
       lastHeartbeat = 0;
@@ -95,14 +103,14 @@ function watchdog() {
 
 chrome.runtime.onMessage.addListener((message, _sender, respond) => {
   if (message?.type === 'status') {
-    respond({...visibleState, blockedSSIDs: policy?.blockedSSIDs || ['ZYQ']});
+    respond({...visibleState, blockedSSIDs: visibleState.blockedSSIDs ?? policy?.blockedSSIDs ?? []});
   } else if (message?.type === 'setup') {
     try { port?.postMessage({type: 'open_setup'}); respond({ok: Boolean(port)}); }
     catch (_) { respond({ok: false}); }
   } else if (message?.type === 'recheck') {
     void deny('network_changing');
-    try { port?.postMessage({type: 'refresh'}); } catch (_) {}
-    respond({ok: true});
+    try { port?.postMessage({type: 'refresh'}); respond({ok: Boolean(port)}); }
+    catch (_) { respond({ok: false}); }
   }
 });
 
@@ -114,7 +122,9 @@ async function start() {
   // Revoke any previous in-session allow before querying the helper.
   await deny('starting');
   policy = await (await fetch(chrome.runtime.getURL('policy.json'))).json();
-  if (!Array.isArray(policy.blockedSSIDs) || !policy.blockedSSIDs.length ||
+  if (policy.version !== 1 || !Array.isArray(policy.blockedSSIDs) || !policy.blockedSSIDs.length ||
+      !policy.blockedSSIDs.every(name => typeof name === 'string' && name.length) ||
+      !Number.isFinite(policy.heartbeatTimeoutMs) ||
       policy.heartbeatTimeoutMs < 2000 || policy.heartbeatTimeoutMs > 15000) {
     throw new Error('Invalid guard policy');
   }
@@ -124,6 +134,7 @@ async function start() {
 }
 
 start().catch(error => {
-  console.error('WiFi Guard startup:', error);
-  void deny('invalid_message');
+  console.error('So Tools startup:', error);
+  policy = null;
+  void deny('invalid_policy');
 });

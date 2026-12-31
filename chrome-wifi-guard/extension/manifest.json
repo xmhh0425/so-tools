@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Laver WiFi Guard",
-  "version": "1.0.0",
+  "name": "So Tools",
+  "version": "1.1.0",
   "minimum_chrome_version": "120",
-  "description": "连接 ZYQ 时阻止此 Chrome 资料的网页新请求；其他 WiFi 经确认后自动恢复。",
+  "description": "根据 So Tools 检测到的 WiFi，控制当前 Chrome 资料的新网页请求。",
   "permissions": ["declarativeNetRequest", "nativeMessaging", "storage", "alarms"],
   "background": {"service_worker": "background.js", "type": "module"},
-  "action": {"default_popup": "popup.html", "default_title": "Laver WiFi Guard：检测中"},
+  "action": {"default_popup": "popup.html", "default_title": "So Tools：检测中"},
   "incognito": "spanning",
   "declarative_net_request": {
     "rule_resources": [{"id": "default_deny", "enabled": true, "path": "rules.json"}]

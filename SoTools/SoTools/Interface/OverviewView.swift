@@ -14,6 +14,14 @@ struct OverviewView: View {
                     coordinator.selectedPage = .statusLine
                 }
             }
+            Section("Chrome") {
+                NavigationRow(page: .network, detail: coordinator.network.snapshot.networkName, tint: .blue) {
+                    coordinator.selectedPage = .network
+                }
+                NavigationRow(page: .browser, detail: coordinator.network.rules.rawValue, tint: .teal) {
+                    coordinator.selectedPage = .browser
+                }
+            }
             if let message = settings.message {
                 Section {
                     HStack {

@@ -10,8 +10,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = Path(os.environ.get('SO_TOOLS_APP', ROOT / '.build/SoTools/Build/Products' /
-                          os.environ.get('CONFIGURATION', 'Debug') / 'So Tools.app'))
+APP = ROOT / '.build/dist/So Tools.app'
 FIXTURE = ROOT / 'tests/fixtures/settings-mixed.json'
 
 

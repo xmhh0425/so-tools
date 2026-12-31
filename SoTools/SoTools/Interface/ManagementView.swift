@@ -4,6 +4,8 @@ enum ManagementPage: String, Identifiable {
     case overview = "概览"
     case config = "配置文件"
     case statusLine = "终端状态栏"
+    case network = "网络策略"
+    case browser = "扩展管理"
     case general = "通用设置"
 
     var id: Self { self }
@@ -12,6 +14,8 @@ enum ManagementPage: String, Identifiable {
         case .overview: return "square.grid.2x2"
         case .config: return "doc.text"
         case .statusLine: return "terminal"
+        case .network: return "wifi"
+        case .browser: return "puzzlepiece.extension"
         case .general: return "gearshape"
         }
     }
@@ -27,6 +31,10 @@ struct ManagementView: View {
                 Section("Claude Code") {
                     sidebar(.config)
                     sidebar(.statusLine)
+                }
+                Section("Chrome") {
+                    sidebar(.network)
+                    sidebar(.browser)
                 }
                 Section { sidebar(.general) }
             }
@@ -53,6 +61,10 @@ struct ManagementView: View {
                     ConfigView(settings: coordinator.settings)
                 case .statusLine:
                     StatusLineView(settings: coordinator.settings)
+                case .network:
+                    NetworkView(network: coordinator.network)
+                case .browser:
+                    ExtensionView(network: coordinator.network)
                 case .general:
                     GeneralSettings(coordinator: coordinator)
                 }
