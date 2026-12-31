@@ -35,7 +35,7 @@ enum NetworkChannel {
     static let extensionID = "lphkbhcknlidbkacphibjmdpmleccilj"
     static let origin = "chrome-extension://\(extensionID)/"
     static let support = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Chrome WiFi Guard", isDirectory: true)
+        .appendingPathComponent("Library/Application Support/So Tools", isDirectory: true)
     static let stateURL = support.appendingPathComponent("status.json")
 
     static var otherAppRunning: Bool {

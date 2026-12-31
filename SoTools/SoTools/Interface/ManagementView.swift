@@ -5,7 +5,7 @@ enum ManagementPage: String, Identifiable {
     case config = "配置文件"
     case statusLine = "终端状态栏"
     case network = "网络策略"
-    case browser = "扩展管理"
+    case browser = "扩展安装与管理"
     case general = "通用设置"
 
     var id: Self { self }
@@ -42,7 +42,8 @@ struct ManagementView: View {
             .navigationSplitViewColumnWidth(min: 156, ideal: 186, max: 260)
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 8) {
-                    Image(nsImage: NSApplication.shared.applicationIconImage)
+                    Image(nsImage: Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+                        .flatMap { NSImage(contentsOf: $0) } ?? NSApplication.shared.applicationIconImage)
                         .resizable().frame(width: 30, height: 30)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("So Tools").fontWeight(.medium)

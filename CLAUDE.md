@@ -21,12 +21,12 @@ open SoTools/SoTools.xcodeproj
 Chrome 网络策略扩展 的构建与基本测试：
 
 ```bash
-python3 chrome-wifi-guard/manage.py build
-node --test chrome-wifi-guard/tests/guard.test.mjs
-python3 -m unittest discover -s chrome-wifi-guard/tests -p 'test_native.py' -v
+python3 ChromeExtension/manage.py build
+node --test ChromeExtension/tests/guard.test.mjs
+python3 -m unittest discover -s ChromeExtension/tests -p 'test_native.py' -v
 ```
 
-Chrome 网络策略扩展 的源码和策略以本仓库 `chrome-wifi-guard/` 为准；`~/AI/chrome_extensions/laver-wifi-guard/` 为部署目录。更新按“改源码 → build → install → 目标 Chrome profile 重新加载扩展 → 核实”的顺序执行。部署与浏览器联动测试见组件 README。
+Chrome 网络策略扩展 的源码和策略以本仓库 `ChromeExtension/` 为准；`~/Library/Application Support/So Tools/Extension/` 为部署目录。更新按“改源码 → build → install → 目标 Chrome profile 重新加载扩展 → 核实”的顺序执行。部署与浏览器联动测试见组件 README。
 
 无统一 linter 配置。
 

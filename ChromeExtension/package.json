@@ -1,5 +1,5 @@
 {
-  "name": "chrome-wifi-guard",
+  "name": "so-tools-chrome-extension",
   "private": true,
   "type": "module",
   "scripts": {"test": "node --test tests/guard.test.mjs"}

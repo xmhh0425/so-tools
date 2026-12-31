@@ -6,6 +6,7 @@ final class AppCoordinator {
     let settings: SettingsStore
     let network = WiFiMonitor()
     let integration = IntegrationManager()
+    var extensionIssue: String?
     var selectedPage: ManagementPage = .overview
     private let managementWindow = ManagementWindowController()
     @ObservationIgnored var dismissMenu: (() -> Void)?
@@ -89,11 +90,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusBarController = StatusBarController(coordinator: coordinator)
         coordinator.network.onOpenSettings = { [weak self] in self?.coordinator.open(.network) }
+        if coordinator.integration.isInstalledCopy {
+            do { try coordinator.integration.syncExtension() }
+            catch { coordinator.extensionIssue = error.localizedDescription }
+        }
         coordinator.network.start()
         if CommandLine.arguments.contains("--setup") {
             coordinator.open(.network)
         } else if !CommandLine.arguments.contains("--background") {
-            coordinator.open(.overview)
+            coordinator.open(coordinator.integration.canInstall ? .browser : .overview)
         }
     }
 

@@ -26,13 +26,18 @@ struct IntegrationManager {
     var app: URL { home.appendingPathComponent("Applications/So Tools.app") }
     var legacyApp: URL { home.appendingPathComponent("Applications/Chrome WiFi Guard.app") }
     var executable: URL { app.appendingPathComponent("Contents/MacOS/SoTools") }
-    var installedExtension: URL { home.appendingPathComponent("AI/chrome_extensions/laver-wifi-guard") }
-    var packagedExtension: URL { package.deletingLastPathComponent().appendingPathComponent("extension") }
+    var installedExtension: URL { support.appendingPathComponent("Extension") }
+    var packagedExtension: URL { package.appendingPathComponent("Contents/Resources/ChromeExtension") }
     var chrome: URL { home.appendingPathComponent("Library/Application Support/Google/Chrome") }
-    var support: URL { home.appendingPathComponent("Library/Application Support/Chrome WiFi Guard") }
+    var support: URL { home.appendingPathComponent("Library/Application Support/So Tools") }
     var host: URL { chrome.appendingPathComponent("NativeMessagingHosts/\(NetworkChannel.host).json") }
     var agent: URL { home.appendingPathComponent("Library/LaunchAgents/\(NetworkChannel.appID).plist") }
     var isInstalledCopy: Bool { package.standardizedFileURL.path == app.standardizedFileURL.path }
+
+    var installedVersion: String? {
+        guard isOwnedExtension(installedExtension) else { return nil }
+        return (try? json(installedExtension.appendingPathComponent("manifest.json")))?["version"] as? String
+    }
 
     var canInstall: Bool {
         !isInstalledCopy && exists(package.appendingPathComponent("Contents/Resources/extension-files.json"))
@@ -86,6 +91,7 @@ struct IntegrationManager {
             "legacy_app_exists": exists(legacyApp),
             "native_host_exists": exists(host), "native_host_matches": isRegistered,
             "extension_exists": isOwnedExtension(installedExtension),
+            "extension_version": installedVersion ?? "",
             "extension_directory": installedExtension.path, "extension_id": NetworkChannel.extensionID,
             "target_profile": policy?.targetProfile ?? "", "target_matches": policy.map(targetMatches) ?? false,
             "login_agent_matches": loginConfigured, "login_agent_loaded": services.isLoaded

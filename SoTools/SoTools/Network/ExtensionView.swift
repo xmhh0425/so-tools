@@ -4,7 +4,8 @@ struct ExtensionView: View {
     let coordinator: AppCoordinator
     private var integration: IntegrationManager { coordinator.integration }
     @State private var registered = false
-    @State private var hasExtension = false
+    @State private var version: String?
+    private var hasExtension: Bool { version != nil }
     @State private var loginConfigured = false
     @State private var copied = false
     @State private var confirmInstall = false
@@ -34,19 +35,24 @@ struct ExtensionView: View {
                     }
                 } header: { Text("安装到个人应用程序目录") }
             }
-            Section("连接状态") {
+            Section("Chrome 扩展") {
+                LabeledContent("扩展名称", value: "So Tools")
+                LabeledContent("已安装版本", value: version ?? "未安装")
                 LabeledContent("目标 Chrome 资料", value: coordinator.network.policy?.targetProfile ?? "策略缺失")
                 LabeledContent("登录启动项", value: loginConfigured ? "已配置" : "待配置")
                 LabeledContent("本机消息通道", value: registered ? "已注册到安装版" : "待注册")
                 LabeledContent("扩展回报", value: coordinator.network.rules.rawValue)
                 HStack {
+                    if integration.isInstalledCopy {
+                        Button(hasExtension ? "修复扩展文件" : "安装扩展文件", action: repairExtension)
+                    }
                     if !registered && integration.isInstalledCopy {
                         Button("修复本机消息注册", action: repairRegistration)
                     }
                     Spacer()
                     Button("重新检查", action: checkRegistration)
                 }
-                if let issue {
+                if let issue = issue ?? coordinator.extensionIssue {
                     Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
             }
@@ -71,9 +77,9 @@ struct ExtensionView: View {
                     }
                 }
             } header: {
-                Text("加载扩展")
+                Text("扩展安装目录")
             } footer: {
-                Text("安装后，在目标资料中打开扩展管理页，开启开发者模式并加载上面的目录。已安装时点击重新加载。如需覆盖无痕窗口，请在扩展详情中开启无痕模式。")
+                Text("扩展随 So Tools 安装和更新。首次使用或从旧目录迁移时，在目标资料中开启开发者模式，选择“加载未打包的扩展程序”并选取上面的目录。后续更新点击“重新加载”。如需覆盖无痕窗口，请在扩展详情中开启无痕模式。")
             }
         }
         .formStyle(.grouped)
@@ -96,6 +102,14 @@ struct ExtensionView: View {
         } catch { issue = error.localizedDescription }
     }
 
+    private func repairExtension() {
+        do {
+            try integration.syncExtension(force: true)
+            coordinator.extensionIssue = nil
+            checkRegistration()
+        } catch { issue = error.localizedDescription }
+    }
+
     private func repairRegistration() {
         do {
             try integration.repairRegistration()
@@ -105,7 +119,7 @@ struct ExtensionView: View {
 
     private func checkRegistration() {
         registered = integration.isRegistered
-        hasExtension = integration.isOwnedExtension(integration.installedExtension)
+        version = integration.installedVersion
         loginConfigured = integration.loginConfigured
         issue = nil
     }

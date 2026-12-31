@@ -11,7 +11,7 @@ BROWSER ?=
 help:
 	@printf '%s\n' \
 	  'make check             语法检查、构建 So Tools 和扩展、运行本地测试' \
-	  'make build             生成 .build/dist/So Tools.app 和 extension/' \
+	  'make build             生成 .build/dist/So Tools.app（内置 Chrome 扩展）' \
 	  'make install           安装或升级应用和扩展，迁移旧配置并注册登录启动项' \
 	  'make status            查看安装、目标资料和本机消息注册状态' \
 	  'make uninstall         停用本机消息注册与登录启动项，保留应用和配置' \
@@ -27,19 +27,19 @@ check: syntax test build
 
 syntax:
 	@for script in fix-settings.sh statusline/*.sh; do bash -n "$$script" || exit; done
-	@for script in chrome-wifi-guard/extension/*.js; do "$(NODE)" --check "$$script" || exit; done
-	@"$(PYTHON)" -c 'import ast, json; from pathlib import Path; roots = [Path("tests"), Path("chrome-wifi-guard"), Path("SoTools/SoTools/Assets.xcassets")]; files = [p for root in roots for p in root.rglob("*") if not {".build", "__pycache__"}.intersection(p.parts)]; [ast.parse(p.read_text(), filename=str(p)) for p in files if p.suffix == ".py"]; [json.loads(p.read_text()) for p in files if p.suffix == ".json"]; print("Shell / JavaScript / Python / JSON 语法检查通过")'
+	@for script in ChromeExtension/extension/*.js; do "$(NODE)" --check "$$script" || exit; done
+	@"$(PYTHON)" -c 'import ast, json; from pathlib import Path; roots = [Path("tests"), Path("ChromeExtension"), Path("SoTools/SoTools/Assets.xcassets")]; files = [p for root in roots for p in root.rglob("*") if not {".build", "__pycache__"}.intersection(p.parts)]; [ast.parse(p.read_text(), filename=str(p)) for p in files if p.suffix == ".py"]; [json.loads(p.read_text()) for p in files if p.suffix == ".json"]; print("Shell / JavaScript / Python / JSON 语法检查通过")'
 	@plutil -lint SoTools/SoTools/Info.plist SoTools/SoTools.xcodeproj/project.pbxproj
 
 build:
-	"$(PYTHON)" chrome-wifi-guard/manage.py build --configuration "$(CONFIGURATION)"
+	"$(PYTHON)" ChromeExtension/manage.py build --configuration "$(CONFIGURATION)"
 
 build-app build-wifi: build
 
 install: build
 
 install status uninstall:
-	"$(PYTHON)" chrome-wifi-guard/manage.py "$@"
+	"$(PYTHON)" ChromeExtension/manage.py "$@"
 
 test: test-shell test-app test-wifi test-install
 
@@ -69,10 +69,10 @@ test-install: build
 test-wifi: test-wifi-js test-wifi-native
 
 test-wifi-js:
-	"$(NODE)" --test chrome-wifi-guard/tests/guard.test.mjs
+	"$(NODE)" --test ChromeExtension/tests/guard.test.mjs
 
 test-wifi-native: build
-	"$(PYTHON)" -m unittest discover -s chrome-wifi-guard/tests -p 'test_*.py' -v
+	"$(PYTHON)" -m unittest discover -s ChromeExtension/tests -p 'test_*.py' -v
 
 test-integration: build
-	"$(PYTHON)" chrome-wifi-guard/tests/integration.py $(if $(BROWSER),--browser "$(BROWSER)")
+	"$(PYTHON)" ChromeExtension/tests/integration.py $(if $(BROWSER),--browser "$(BROWSER)")

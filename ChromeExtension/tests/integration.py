@@ -17,7 +17,7 @@ from websockets.sync.server import serve
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT.parent / '.build'
 BINARY = BUILD / 'dist/So Tools.app/Contents/MacOS/SoTools'
-EXTENSION = BUILD / 'dist/extension'
+EXTENSION = BUILD / 'dist/So Tools.app/Contents/Resources/ChromeExtension'
 DEFAULT_BROWSER = Path.home() / '.cache/puppeteer/chrome/mac_arm-148.0.7778.167/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
 
 

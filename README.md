@@ -8,7 +8,7 @@
 | Claude Code → 配置文件 | 编辑 JSON，检测外部修改，按需迁移旧配置 |
 | Claude Code → 终端状态栏 | 启用内置脚本，设置刷新间隔，显示模型、上下文、会话时长和 Skill 历史 |
 | Chrome → 网络策略 | 授予定位权限，查看 WiFi 名称，管理额外受限制的网络 |
-| Chrome → 扩展管理 | 安装或升级，检查本机消息注册，定位扩展文件夹 |
+| Chrome → 扩展安装与管理 | 安装或升级，检查本机消息注册，定位扩展文件夹 |
 | 通用设置 | 控制内置状态栏的自动恢复，查看应用版本 |
 
 ## 构建和安装
@@ -19,21 +19,21 @@
 make build
 ```
 
-发布目录 `.build/dist/` 只有 `So Tools.app` 和 `extension/` 两项。分发时请一起复制。默认使用 Release 配置和本机 ad hoc 签名。
+分发时只需复制 `.build/dist/So Tools.app`。Chrome 扩展和校验清单随应用一起签名。默认使用 Release 配置和本机 ad hoc 签名。
 
-**从源码安装或更新**，在仓库根目录执行 `make install`。**使用已构建的发布包**，打开 `So Tools.app`，在「扩展管理」中选择「安装 So Tools」或「安装更新」。也可直接在发布目录执行下面的命令。
+**从源码安装或更新**，在仓库根目录执行 `make install`。**使用已构建的发布包**，打开 `So Tools.app`，在「扩展安装与管理」中选择「安装 So Tools」或「安装更新」。也可直接在发布目录执行下面的命令。
 
 ```bash
 "./So Tools.app/Contents/MacOS/SoTools" --install
 ```
 
-安装前保存旧应用里的编辑内容。安装器核对策略指定的 Chrome 资料及账号、应用签名、扩展 ID 和配套文件，退出正在运行的旧版应用，部署到 `~/Applications/So Tools.app` 和 `~/AI/chrome_extensions/laver-wifi-guard/`，注册本机消息和一个登录启动项。安装后应用和扩展都从部署目录运行，可以移动源码仓库和发布包。
+安装前保存旧应用里的编辑内容。安装器核对策略指定的 Chrome 资料及账号、应用签名、扩展 ID 和配套文件，退出正在运行的旧版应用，部署到 `~/Applications/So Tools.app` 和 `~/Library/Application Support/So Tools/Extension/`，注册本机消息和一个登录启动项。安装后应用和扩展都从部署目录运行，可以移动源码仓库和发布包。
 
 1. 打开安装版 So Tools，在「网络策略」中核对定位权限。macOS 通过该权限控制 WiFi 名称读取。
-2. 在策略指定的 Chrome 资料（默认 `Profile 1`）打开 `chrome://extensions/`，开启开发者模式。首次安装选择「加载已解压的扩展程序」，在访达中定位上面的**部署目录**。原有扩展用户点击「重新加载」。需要覆盖无痕窗口时，在扩展详情中允许无痕模式。
-3. 对照菜单栏和扩展弹窗，核实 WiFi 名称与规则状态。可用 `make status` 检查部署位置、登录启动项、目标资料和本机消息注册。
+2. 在策略指定的 Chrome 资料（默认 `Profile 1`）打开 `chrome://extensions/`，开启开发者模式。首次安装或从旧路径迁移时，选择「加载未打包的扩展程序」，按 ⇧⌘G 输入上面的扩展部署目录。以后更新应用后点击「重新加载」。需要覆盖无痕窗口时，在扩展详情中允许无痕模式。
+3. 安装版每次启动会校验扩展文件并同步更新。也可在「扩展安装与管理」点击「修复扩展文件」，然后在 Chrome 重新加载。对照菜单栏和扩展弹窗，核实 WiFi 名称与规则状态。可用 `make status` 检查部署位置、登录启动项、目标资料和本机消息注册。
 
-内置受限制网络为 `ZYQ`。任一 WiFi 接口命中限制，或 WiFi 名称、权限、状态时效无法确认时，扩展阻止当前资料的新网页请求。已建立的 WebSocket 仍可继续通信。详见 [扩展说明](chrome-wifi-guard/README.md)。
+内置受限制网络为 `ZYQ`。任一 WiFi 接口命中限制，或 WiFi 名称、权限、状态时效无法确认时，扩展阻止当前资料的新网页请求。已建立的 WebSocket 仍可继续通信。详见 [扩展说明](ChromeExtension/README.md)。
 
 ## 从 CC Tools 升级
 

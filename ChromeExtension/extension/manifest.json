@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "So Tools",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minimum_chrome_version": "120",
   "description": "根据 So Tools 检测到的 WiFi，控制当前 Chrome 资料的新网页请求。",
   "permissions": ["declarativeNetRequest", "nativeMessaging", "storage", "alarms"],

@@ -90,7 +90,7 @@ def build(configuration='Release'):
         stage = Path(temporary) / 'dist'
         app = stage / APP_NAME
         shutil.copytree(derived / 'Build/Products' / configuration / APP_NAME, app)
-        extension = stage / 'extension'
+        extension = app / 'Contents/Resources/ChromeExtension'
         package_extension(extension, policy)
         files = {str(file.relative_to(extension)): base64.b64encode(hashlib.sha256(file.read_bytes()).digest()).decode()
                  for file in sorted(extension.rglob('*')) if file.is_file()}
@@ -98,7 +98,7 @@ def build(configuration='Release'):
         run('/usr/bin/codesign', '--force', '--sign', '-', '--identifier', APP_ID,
             '--requirements', f'=designated => identifier "{APP_ID}"', app)
         run('/usr/bin/codesign', '--verify', '--strict', app)
-        # Publish a matched pair only after both products are complete.
+        # Publish only after verifying the complete signed bundle.
         previous = Path(temporary) / 'previous'
         if DIST.exists():
             DIST.rename(previous)
@@ -108,7 +108,7 @@ def build(configuration='Release'):
             if previous.exists():
                 previous.rename(DIST)
             raise
-    print(json.dumps({'app': str(DIST / APP_NAME), 'extension': str(DIST / 'extension'),
+    print(json.dumps({'app': str(DIST / APP_NAME), 'extension': str(DIST / APP_NAME / 'Contents/Resources/ChromeExtension'),
                       'extension_id': extension_id()}, ensure_ascii=False))
 
 

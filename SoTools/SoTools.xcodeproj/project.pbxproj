@@ -61,7 +61,7 @@
 		A2000000000000000000000E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000000000000000000010 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = archive.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		A20000000000000000000025 /* statusline.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = ../statusline/statusline.sh; sourceTree = SOURCE_ROOT; };
-		A2000000000000000000002D /* policy.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ../chrome-wifi-guard/policy.json; sourceTree = SOURCE_ROOT; };
+		A2000000000000000000002D /* policy.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ../ChromeExtension/policy.json; sourceTree = SOURCE_ROOT; };
 		A2000000000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A30000000000000000000001 /* So Tools.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "So Tools.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -324,7 +324,7 @@
 				CODE_SIGN_ENTITLEMENTS = "";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -352,7 +352,7 @@
 				CODE_SIGN_ENTITLEMENTS = "";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;

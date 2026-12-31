@@ -2,7 +2,7 @@
 
 在目标 Chrome 资料中，连接内置受限 WiFi `ZYQ` 或用户添加的受限网络时阻止新网页请求。确认连接其他 WiFi 后恢复。
 
-本组件由 so-tools 维护，本目录是源码与配置的唯一来源。`~/AI/chrome_extensions/laver-wifi-guard` 是部署目录，避免直接在那里修改业务代码。该功能依赖 declarativeNetRequest 和 Native Messaging，不能用普通 content script 或 Tampermonkey 脚本等价替代。
+本组件由 so-tools 维护，本目录是源码与配置的唯一来源。`~/Library/Application Support/So Tools/Extension` 是部署目录，避免直接在那里修改业务代码。该功能依赖 declarativeNetRequest 和 Native Messaging，不能用普通 content script 或 Tampermonkey 脚本等价替代。
 
 ## 工作方式
 
@@ -19,8 +19,8 @@
 | 内容 | 本机位置 |
 |---|---|
 | 菜单栏应用、消息桥接程序 | `~/Applications/So Tools.app` |
-| 扩展部署目录 | `~/AI/chrome_extensions/laver-wifi-guard/` |
-| WiFi 状态 | `~/Library/Application Support/Chrome WiFi Guard/status.json` |
+| 扩展部署目录 | `~/Library/Application Support/So Tools/Extension/` |
+| WiFi 状态 | `~/Library/Application Support/So Tools/status.json` |
 | 部署策略副本 | `~/Applications/So Tools.app/Contents/Resources/policy.json` |
 | Native Messaging 注册 | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.local.chrome_wifi_guard.json` |
 | 登录启动项 | `~/Library/LaunchAgents/com.local.chrome-wifi-guard.plist` |
@@ -65,10 +65,10 @@
 make test-wifi
 make test-integration
 # 或使用原有组件入口：
-node --test chrome-wifi-guard/tests/guard.test.mjs
-python3 -m unittest discover -s chrome-wifi-guard/tests -p 'test_native.py' -v
-python3 chrome-wifi-guard/tests/integration.py
-python3 chrome-wifi-guard/tests/integration.py --browser '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+node --test ChromeExtension/tests/guard.test.mjs
+python3 -m unittest discover -s ChromeExtension/tests -p 'test_native.py' -v
+python3 ChromeExtension/tests/integration.py
+python3 ChromeExtension/tests/integration.py --browser '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
 
 测试浏览器的默认路径位于 `tests/integration.py`，本机版本变更时可传 `--browser`。结果写入仓库根目录下被忽略的 `.build/integration-results-<版本>.json`。当前 Chrome 中无需启用 unsafe extension debugging；该参数仅用于隔离测试浏览器。

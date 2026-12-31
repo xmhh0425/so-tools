@@ -5,7 +5,7 @@ extension IntegrationManager {
     /// Stage and validate all four destinations before stopping any running version.
     func install(settingsPath: URL, previousPort: Int?) throws -> String {
         guard canInstall, let policy = NetworkPolicy.load(from: package) else {
-            throw InstallationError("请从发布目录中的 So Tools.app 执行安装，保留同级的 extension 文件夹。")
+            throw InstallationError("请从包含内置 Chrome 扩展的 So Tools.app 发布包执行安装。")
         }
         guard targetMatches(policy) else {
             throw InstallationError("目标 Chrome 资料 \(policy.targetProfile) 与内置策略不匹配，请先核对资料与账号。")
@@ -14,17 +14,12 @@ extension IntegrationManager {
             try checkRegistrationOwner()
             try checkApp(app, executable: "SoTools")
             try checkApp(legacyApp, executable: "ChromeWiFiGuard")
-            if exists(installedExtension), !isOwnedExtension(installedExtension) {
-                throw InstallationError("扩展目录已有其他内容：\(installedExtension.path)")
-            }
             let application = try StagedItem(app) { staged in
                 try FileManager.default.copyItem(at: package, to: staged)
                 try checkApp(staged, executable: "SoTools")
                 try verifySignature(staged)
             }
-            let browser = try StagedItem(installedExtension) { staged in
-                try copyExtension(to: staged, signedApp: application.temporary)
-            }
+            let browser = try stageExtension(from: application.temporary)
             let registration = try StagedItem(host) { staged in
                 try JSONSerialization.data(withJSONObject: self.registration, options: .prettyPrinted).write(to: staged)
             }
@@ -47,7 +42,7 @@ extension IntegrationManager {
             } catch {
                 message += "\nClaude Code 配置迁移未完成，请在管理中心检查：\(error.localizedDescription)"
             }
-            return message + "\n请在 \(policy.targetProfile) 的 chrome://extensions/ 加载或重新加载扩展，在 So Tools 的网络策略中核对定位权限。"
+            return message + "\n请在 \(policy.targetProfile) 的 chrome://extensions/ 加载新目录。若已从新目录加载，请点击重新加载，在 So Tools 的网络策略中核对定位权限。"
         }
     }
 
@@ -77,8 +72,43 @@ extension IntegrationManager {
         guard task.terminationStatus == 0 else { throw InstallationError("So Tools 签名验证失败。") }
     }
 
+    // Chrome keeps generated rules in _metadata. Only compare files shipped with the app.
+    func syncExtension(force: Bool = false) throws {
+        guard isInstalledCopy, let policy = NetworkPolicy.load(from: package), targetMatches(policy) else {
+            throw InstallationError("请在安装版中核对 Chrome 目标资料。")
+        }
+        try withLock {
+            if !force && extensionMatchesBundle() { return }
+            try verifySignature(package)
+            let item = try stageExtension(from: package)
+            try item.apply()
+            item.commit()
+        }
+    }
+
+    private func extensionMatchesBundle() -> Bool {
+        let index = package.appendingPathComponent("Contents/Resources/extension-files.json")
+        guard let data = try? Data(contentsOf: index),
+              let files = try? JSONDecoder().decode([String: String].self, from: data),
+              files["manifest.json"] != nil else { return false }
+        return files.allSatisfy { name, expected in
+            guard let file = try? Data(contentsOf: installedExtension.appendingPathComponent(name)) else { return false }
+            return Data(SHA256.hash(data: file)).base64EncodedString() == expected
+        }
+    }
+
+    private func stageExtension(from signedApp: URL) throws -> StagedItem {
+        if exists(installedExtension), !isOwnedExtension(installedExtension) {
+            throw InstallationError("扩展目录已有其他内容：\(installedExtension.path)")
+        }
+        return try StagedItem(installedExtension) { staged in
+            try copyExtension(to: staged, signedApp: signedApp)
+        }
+    }
+
     /// The signed file list binds the extension to this app release and excludes Chrome's generated caches.
     private func copyExtension(to directory: URL, signedApp: URL) throws {
+        let packagedExtension = signedApp.appendingPathComponent("Contents/Resources/ChromeExtension")
         let index = signedApp.appendingPathComponent("Contents/Resources/extension-files.json")
         let files = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: index))
         for (name, expected) in files {
