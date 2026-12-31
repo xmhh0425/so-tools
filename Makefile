@@ -6,15 +6,19 @@ NODE ?= node
 CONFIGURATION ?= Release
 BROWSER ?=
 
-.PHONY: help check syntax build build-app build-wifi test test-shell test-app test-wifi test-wifi-js test-wifi-native test-integration
+.PHONY: help check syntax build install status uninstall test-install build-app build-wifi test test-shell test-app test-wifi test-wifi-js test-wifi-native test-integration
 
 help:
 	@printf '%s\n' \
 	  'make check             语法检查、构建 So Tools 和扩展、运行本地测试' \
 	  'make build             生成 .build/dist/So Tools.app 和 extension/' \
+	  'make install           安装或升级应用和扩展，迁移旧配置并注册登录启动项' \
+	  'make status            查看安装、目标资料和本机消息注册状态' \
+	  'make uninstall         停用本机消息注册与登录启动项，保留应用和配置' \
 	  'make test              运行 Shell、Swift、扩展和 Native Messaging 测试' \
 	  'make test-shell        运行配置修复、旧配置迁移和状态栏测试' \
 	  'make test-app          运行 So Tools Swift 行为测试' \
+	  'make test-install      使用临时目录验证安装、升级、回滚和停用' \
 	  'make test-wifi         验证扩展规则和 So Tools 本机消息通道' \
 	  'make test-integration  使用隔离的 Chrome 资料运行浏览器联动测试' \
 	  '覆盖变量：PYTHON、NODE、CONFIGURATION、BROWSER（浏览器可执行文件）'
@@ -32,7 +36,12 @@ build:
 
 build-app build-wifi: build
 
-test: test-shell test-app test-wifi
+install: build
+
+install status uninstall:
+	"$(PYTHON)" chrome-wifi-guard/manage.py "$@"
+
+test: test-shell test-app test-wifi test-install
 
 test-shell: build
 	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py' -v
@@ -48,6 +57,14 @@ test-app:
 	    "$$test" -o ".build/tests/$$name"; \
 	  ".build/tests/$$name"; \
 	done
+
+test-install: build
+	@mkdir -p .build/tests
+	xcrun swiftc -swift-version 5 -parse-as-library \
+	  SoTools/SoTools/Installation/*.swift SoTools/SoTools/Network/NetworkPolicy.swift \
+	  SoTools/SoTools/ClaudeCode/SettingsManager.swift SoTools/SoTools/ClaudeCode/SettingsWatcher.swift \
+	  SoTools/SoToolsTests/InstallationTests.swift -o .build/tests/InstallationTests
+	.build/tests/InstallationTests
 
 test-wifi: test-wifi-js test-wifi-native
 

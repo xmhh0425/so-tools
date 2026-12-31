@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 struct NetworkPolicy: Decodable {
@@ -12,10 +13,15 @@ struct NetworkPolicy: Decodable {
     }
 
     static var bundled: NetworkPolicy? {
-        guard let url = Bundle.main.url(forResource: "policy", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
+        load(from: Bundle.main.bundleURL)
+    }
+
+    static func load(from app: URL) -> NetworkPolicy? {
+        let url = app.appendingPathComponent("Contents/Resources/policy.json")
+        guard let data = try? Data(contentsOf: url),
               let policy = try? JSONDecoder().decode(NetworkPolicy.self, from: data),
               policy.version == 1, !policy.blockedSSIDs.isEmpty,
+              !policy.targetProfile.isEmpty, !policy.targetAccount.isEmpty,
               policy.blockedSSIDs.allSatisfy(validSSID),
               (2000...15000).contains(policy.heartbeatTimeoutMs) else { return nil }
         return policy
@@ -26,9 +32,17 @@ struct NetworkPolicy: Decodable {
 enum NetworkChannel {
     static let appID = "com.local.chrome-wifi-guard"
     static let host = "com.local.chrome_wifi_guard"
+    static let extensionID = "lphkbhcknlidbkacphibjmdpmleccilj"
+    static let origin = "chrome-extension://\(extensionID)/"
     static let support = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Chrome WiFi Guard", isDirectory: true)
     static let stateURL = support.appendingPathComponent("status.json")
+
+    static var otherAppRunning: Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: appID)
+            .contains { $0.processIdentifier != getpid() && $0.activationPolicy != .prohibited && !$0.isTerminated }
+    }
+
     static let refresh = Notification.Name(appID + ".refresh")
     static let showSettings = Notification.Name(appID + ".setup")
     static let rulesUpdated = Notification.Name(appID + ".rules")
@@ -70,6 +84,7 @@ struct NetworkSnapshot: Equatable {
         case "ssid_unavailable": return "暂时无法读取 WiFi 名称"
         case "sleeping": return "电脑正在休眠"
         case "invalid_policy": return "网络策略文件无效"
+        case "other_app_running": return "另一版本正在检测 WiFi，请先退出该版本或安装更新"
         case "write_failed": return "无法保存 WiFi 状态"
         default: return "正在确认 WiFi 状态"
         }

@@ -84,6 +84,10 @@ class NativeBridgeTests(unittest.TestCase):
         self.assertEqual(message['verdict'], 'blocked')
         self.assertEqual(message['blockedSSIDs'], ['ZYQ', 'Test Home'])
 
+    def test_unregistered_chrome_origin_is_rejected_without_launching_ui(self):
+        self.start('chrome-extension://other/')
+        self.assertEqual(self.process.wait(timeout=3), 2)
+
     def test_invalid_local_policy_never_allows(self):
         self.write_state(additionalBlockedSSIDs='Test Home')
         self.start()

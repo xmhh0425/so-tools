@@ -1,6 +1,6 @@
 # So Tools
 
-菜单栏中的 Claude Code 配置编辑器，要求 macOS 14 或更高版本。运行 `make build-app` 后，打开 `.build/SoTools/Build/Products/Debug/So Tools.app`。
+So Tools 在 macOS 14 及以上版本的菜单栏中管理 Claude Code 配置、终端状态栏和 Chrome 网络策略。运行 `make build` 后，打开 `.build/dist/So Tools.app`。安装和扩展加载步骤见[项目说明](../README.md)。
 
 「终端状态栏」和刷新间隔只修改草稿，点击「保存」写入。编辑期间检测到外部更改时，先复制需要保留的内容，再重新加载。打开自动恢复后，应用会在其他工具重写配置并丢失内置状态栏时恢复原来的刷新间隔和选项。
 

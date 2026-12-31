@@ -64,7 +64,7 @@ struct ManagementView: View {
                 case .network:
                     NetworkView(network: coordinator.network)
                 case .browser:
-                    ExtensionView(network: coordinator.network)
+                    ExtensionView(coordinator: coordinator)
                 case .general:
                     GeneralSettings(coordinator: coordinator)
                 }

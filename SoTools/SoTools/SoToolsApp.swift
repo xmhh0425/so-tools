@@ -5,6 +5,7 @@ import AppKit
 final class AppCoordinator {
     let settings: SettingsStore
     let network = WiFiMonitor()
+    let integration = IntegrationManager()
     var selectedPage: ManagementPage = .overview
     private let managementWindow = ManagementWindowController()
     @ObservationIgnored var dismissMenu: (() -> Void)?
@@ -24,21 +25,50 @@ final class AppCoordinator {
 enum Main {
     static func main() {
         let arguments = CommandLine.arguments.dropFirst()
-        if arguments.first == "--native-host" || arguments.first?.hasPrefix("chrome-extension://") == true {
+        if let mode = arguments.first, mode == "--native-host" || mode.hasPrefix("chrome-extension://") {
+            guard mode == "--native-host" || mode == NetworkChannel.origin else { exit(2) }
             NativeBridge.start(arguments: CommandLine.arguments)
         }
-        if let mode = arguments.first, ["--repair-settings", "--migrate-settings"].contains(mode) {
+        if let mode = arguments.first, ["--install", "--status", "--uninstall", "--repair-settings", "--migrate-settings"].contains(mode) {
+            let interactive = mode == "--install" && arguments.contains("--interactive")
             do {
-                let manager = SettingsManager()
-                let updated = try manager.repairManaged(installStatusLine: mode == "--repair-settings")
-                print(updated ? "已更新配置" : "配置已是最新", manager.settingsPath.path)
+                let result = try runCommand(mode)
+                if interactive { showResult("So Tools 安装完成", result) }
+                else { print(result) }
             } catch {
-                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+                if interactive { showResult("安装未完成", error.localizedDescription) }
+                else { FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8)) }
                 exit(1)
             }
             return
         }
         SoToolsApp.main()
+    }
+
+    private static func runCommand(_ mode: String) throws -> String {
+        let integration = IntegrationManager()
+        switch mode {
+        case "--install":
+            return try integration.install(settingsPath: SettingsManager.defaultPath, previousPort: SettingsManager.previousPort)
+        case "--uninstall":
+            try integration.uninstall()
+            return "已停用登录启动项和本机消息注册。请在 Chrome 中停用或移除扩展。"
+        case "--status":
+            let data = try JSONSerialization.data(withJSONObject: integration.status(), options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            return String(decoding: data, as: UTF8.self)
+        default:
+            let manager = SettingsManager()
+            let updated = try manager.repairManaged(installStatusLine: mode == "--repair-settings")
+            return (updated ? "已更新配置 " : "配置已是最新 ") + manager.settingsPath.path
+        }
+    }
+
+    private static func showResult(_ title: String, _ message: String) {
+        NSApplication.shared.activate()
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.runModal()
     }
 }
 
@@ -65,6 +95,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if !CommandLine.arguments.contains("--background") {
             coordinator.open(.overview)
         }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard coordinator.settings.isDirty else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = "Claude Code 配置有未保存的修改"
+        alert.informativeText = "退出将丢弃管理中心里的草稿。"
+        alert.addButton(withTitle: "继续编辑")
+        alert.addButton(withTitle: "丢弃修改并退出")
+        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {

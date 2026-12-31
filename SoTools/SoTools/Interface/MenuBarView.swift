@@ -61,7 +61,7 @@ private struct MenuShortcut: View {
                     .frame(width: 32, height: 32)
                     .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.body.weight(.medium))
+                    Text(title).font(.body.weight(.medium)).lineLimit(1)
                     Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()

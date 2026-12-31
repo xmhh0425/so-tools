@@ -30,6 +30,11 @@ final class WiFiMonitor: NSObject, CLLocationManagerDelegate, CWEventDelegate {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     func start() {
+        // A distribution copy used to install an update must not compete with the running app.
+        guard !IntegrationManager().canInstall || !NetworkChannel.otherAppRunning else {
+            snapshot = .unknown("other_app_running")
+            return
+        }
         do {
             try FileManager.default.createDirectory(at: NetworkChannel.support, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
@@ -67,7 +72,8 @@ final class WiFiMonitor: NSObject, CLLocationManagerDelegate, CWEventDelegate {
     }
 
     func stop() {
-        timer?.invalidate()
+        guard let activeTimer = timer else { return }
+        activeTimer.invalidate()
         timer = nil
         generation += 1
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
@@ -128,6 +134,10 @@ final class WiFiMonitor: NSObject, CLLocationManagerDelegate, CWEventDelegate {
     }
 
     func refresh() {
+        if snapshot.reason == "other_app_running" {
+            start()
+            return
+        }
         guard timer != nil, !sleeping else { return }
         generation += 1
         let current = generation

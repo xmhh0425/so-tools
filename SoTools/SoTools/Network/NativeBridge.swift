@@ -20,9 +20,7 @@ final class NativeBridge {
 
     private func launchApp(setup: Bool) {
         guard !testing else { return }
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: NetworkChannel.appID)
-            .contains { $0.processIdentifier != getpid() && $0.activationPolicy != .prohibited }
-        if running {
+        if NetworkChannel.otherAppRunning {
             if setup { post(NetworkChannel.showSettings) }
             return
         }
@@ -117,8 +115,13 @@ final class NativeBridge {
             guard length > 0 && length <= 65536, let body = readExactly(Int(length)),
                   let value = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { exit(0) }
             switch value["type"] as? String {
-            case "open_setup": DispatchQueue.main.async { self.launchApp(setup: true) }
-            case "refresh": post(NetworkChannel.refresh)
+            case "open_setup":
+                DispatchQueue.main.async { self.launchApp(setup: true) }
+            case "refresh":
+                DispatchQueue.main.async {
+                    self.launchApp(setup: false)
+                    self.post(NetworkChannel.refresh)
+                }
             case "rules_applied":
                 guard let instance = value["helperInstance"] as? String,
                       let revision = value["revision"] as? Int,

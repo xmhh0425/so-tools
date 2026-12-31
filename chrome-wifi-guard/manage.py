@@ -5,9 +5,7 @@ import base64
 import fcntl
 import hashlib
 import json
-import os
 from pathlib import Path
-import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -16,15 +14,8 @@ ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parent
 BUILD = PROJECT / '.build'
 DIST = BUILD / 'dist'
-HOME = Path.home()
-SUPPORT = HOME / 'Library/Application Support/Chrome WiFi Guard'
-EXTENSION_DIR = HOME / 'AI/chrome_extensions/laver-wifi-guard'
-APP = HOME / 'Applications/So Tools.app'
-HOST_NAME = 'com.local.chrome_wifi_guard'
-HOST_PATH = HOME / f'Library/Application Support/Google/Chrome/NativeMessagingHosts/{HOST_NAME}.json'
-AGENT_NAME = 'com.local.chrome-wifi-guard'
-AGENT_PATH = HOME / f'Library/LaunchAgents/{AGENT_NAME}.plist'
-DOMAIN = f'gui/{os.getuid()}'
+APP_NAME = 'So Tools.app'
+APP_ID = 'com.local.chrome-wifi-guard'
 RESOURCE_TYPES = [
     'main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
     'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'webtransport',
@@ -97,12 +88,16 @@ def build(configuration='Release'):
             '-scheme', 'SoTools', '-configuration', configuration, '-destination', 'generic/platform=macOS',
             '-derivedDataPath', derived, 'CODE_SIGNING_ALLOWED=NO', 'ENABLE_DEBUG_DYLIB=NO', 'build')
         stage = Path(temporary) / 'dist'
-        app = stage / APP.name
-        shutil.copytree(derived / 'Build/Products' / configuration / APP.name, app)
-        run('/usr/bin/codesign', '--force', '--sign', '-', '--identifier', AGENT_NAME,
-            '--requirements', f'=designated => identifier "{AGENT_NAME}"', app)
+        app = stage / APP_NAME
+        shutil.copytree(derived / 'Build/Products' / configuration / APP_NAME, app)
+        extension = stage / 'extension'
+        package_extension(extension, policy)
+        files = {str(file.relative_to(extension)): base64.b64encode(hashlib.sha256(file.read_bytes()).digest()).decode()
+                 for file in sorted(extension.rglob('*')) if file.is_file()}
+        write_json(app / 'Contents/Resources/extension-files.json', files)
+        run('/usr/bin/codesign', '--force', '--sign', '-', '--identifier', APP_ID,
+            '--requirements', f'=designated => identifier "{APP_ID}"', app)
         run('/usr/bin/codesign', '--verify', '--strict', app)
-        package_extension(stage / 'extension', policy)
         # Publish a matched pair only after both products are complete.
         previous = Path(temporary) / 'previous'
         if DIST.exists():
@@ -113,79 +108,19 @@ def build(configuration='Release'):
             if previous.exists():
                 previous.rename(DIST)
             raise
-    print(json.dumps({'app': str(DIST / APP.name), 'extension': str(DIST / 'extension'),
+    print(json.dumps({'app': str(DIST / APP_NAME), 'extension': str(DIST / 'extension'),
                       'extension_id': extension_id()}, ensure_ascii=False))
 
 
-def verify_target():
-    policy = json.loads((ROOT / 'policy.json').read_text())
-    state_path = HOME / 'Library/Application Support/Google/Chrome/Local State'
-    state = json.loads(state_path.read_text())
-    target = state.get('profile', {}).get('info_cache', {}).get(policy['targetProfile'])
-    if not target or target.get('user_name') != policy['targetAccount']:
-        raise SystemExit('目标 Chrome 资料与 policy.json 不符，停止安装。')
-    return {'directory': policy['targetProfile'], 'name': target['name'],
-            'account': target['user_name']}
-
-
-def install():
-    target = verify_target()
-    if not (DIST / APP.name).is_dir():
-        raise SystemExit('请先运行 manage.py build。')
-    if APP.exists() and plistlib.loads((APP / 'Contents/Info.plist').read_bytes()).get('CFBundleIdentifier') != AGENT_NAME:
-        raise SystemExit(f'{APP} 已被其他应用占用。')
-    SUPPORT.mkdir(parents=True, exist_ok=True, mode=0o700)
-    SUPPORT.chmod(0o700)
-    APP.parent.mkdir(exist_ok=True)
-    run('/bin/launchctl', 'bootout', f'{DOMAIN}/{AGENT_NAME}', check=False)
-    # Only the application installed by this project is replaced. Chrome stays open.
-    subprocess.run(['/usr/bin/osascript', '-e',
-                    f'if application id "{AGENT_NAME}" is running then tell application id "{AGENT_NAME}" to quit'],
-                   capture_output=True, timeout=10)
-    if APP.exists():
-        shutil.rmtree(APP)
-    shutil.copytree(DIST / APP.name, APP)
-    destination = EXTENSION_DIR
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.exists():
-        shutil.rmtree(destination)
-    shutil.copytree(DIST / 'extension', destination)
-    shutil.copy2(ROOT / 'policy.json', SUPPORT / 'policy.json')
-    write_json(HOST_PATH, {
-        'name': HOST_NAME, 'description': 'So Tools WiFi state',
-        'path': str(APP / 'Contents/MacOS/SoTools'), 'type': 'stdio',
-        'allowed_origins': [f'chrome-extension://{extension_id()}/'],
-    })
-    AGENT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with AGENT_PATH.open('wb') as f:
-        plistlib.dump({'Label': AGENT_NAME,
-                       'ProgramArguments': ['/usr/bin/open', '-g', str(APP), '--args', '--background'],
-                       'RunAtLoad': True}, f)
-    run('/bin/launchctl', 'bootstrap', DOMAIN, AGENT_PATH)
-    print(json.dumps({'installed_app': str(APP), 'extension_directory': str(destination),
-                      'extension_id': extension_id(), 'target': target,
-                      'next_step': '在目标资料的 chrome://extensions 中加载该扩展目录；在 So Tools 中允许读取 WiFi 名称。'},
-                     ensure_ascii=False, indent=2))
-
-
-def status():
-    print(json.dumps({'app_exists': APP.is_dir(), 'native_host_exists': HOST_PATH.is_file(),
-                      'extension_exists': (EXTENSION_DIR / 'manifest.json').is_file(),
-                      'extension_id': extension_id(), 'target': verify_target()},
-                     ensure_ascii=False, indent=2))
-    state = SUPPORT / 'status.json'
-    if state.exists():
-        print(state.read_text())
-
-
-def uninstall():
-    run('/bin/launchctl', 'bootout', f'{DOMAIN}/{AGENT_NAME}', check=False)
-    subprocess.run(['/usr/bin/osascript', '-e',
-                    f'if application id "{AGENT_NAME}" is running then tell application id "{AGENT_NAME}" to quit'],
-                   capture_output=True, timeout=10)
-    for file in [HOST_PATH, AGENT_PATH]:
-        file.unlink(missing_ok=True)
-    print('已停用自动启动与本机消息注册。请在 Chrome 中删除扩展后，再按需删除应用和其数据目录。')
+def manage(command):
+    binary = Path(APP_NAME) / 'Contents/MacOS/SoTools'
+    executable = DIST / binary
+    installed = Path.home() / 'Applications' / binary
+    if command != 'install' and installed.is_file():
+        executable = installed
+    if not executable.is_file():
+        raise SystemExit('请先运行 make build。')
+    raise SystemExit(run(executable, '--' + command, check=False).returncode)
 
 
 if __name__ == '__main__':
@@ -196,4 +131,4 @@ if __name__ == '__main__':
     if args.command == 'build':
         build(args.configuration)
     else:
-        globals()[args.command]()
+        manage(args.command)

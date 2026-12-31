@@ -44,7 +44,8 @@ final class SettingsStore {
 
     var summary: String {
         if conflict { return "配置有冲突" }
-        if errorMessage != nil || statusLine == .invalid { return "请检查配置" }
+        if isDirty { return "有未保存的修改" }
+        if errorMessage != nil || statusLine == .invalid || parsedDraft == nil { return "请检查配置" }
         if needsMigration { return "有旧配置待迁移" }
         return "状态栏 · " + statusLine.label
     }

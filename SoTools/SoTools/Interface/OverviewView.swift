@@ -6,6 +6,16 @@ struct OverviewView: View {
     var body: some View {
         let settings = coordinator.settings
         Form {
+            if coordinator.integration.canInstall {
+                Section {
+                    HStack {
+                        Label("从发布目录运行，可安装或更新应用与扩展。", systemImage: "shippingbox")
+                        Spacer()
+                        Button("前往安装") { coordinator.selectedPage = .browser }
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
             Section("Claude Code") {
                 NavigationRow(page: .config, detail: configSummary, tint: .orange) {
                     coordinator.selectedPage = .config

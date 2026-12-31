@@ -39,10 +39,13 @@ final class SettingsManager {
     }
 
     static var previousPort: Int? {
-        let path = ProcessInfo.processInfo.environment["CC_TOOLS_PORT_FILE"]
-            .map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".config/cc-tools/port")
-        guard let text = try? String(contentsOf: path, encoding: .utf8),
-              let port = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+        let override = ProcessInfo.processInfo.environment["CC_TOOLS_PORT_FILE"]
+        let path = override.map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".config/cc-tools/port")
+        if let text = try? String(contentsOf: path, encoding: .utf8),
+           let port = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+           (1...65535).contains(port) { return port }
+        guard override == nil,
+              let port = UserDefaults.standard.persistentDomain(forName: "com.cc-tools.app")?["port"] as? Int,
               (1...65535).contains(port) else { return nil }
         return port
     }

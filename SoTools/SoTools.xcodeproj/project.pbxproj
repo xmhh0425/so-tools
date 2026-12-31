@@ -13,6 +13,9 @@
 		A10000000000000000000008 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* SettingsStore.swift */; };
 		A1000000000000000000001E /* SettingsWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001E /* SettingsWatcher.swift */; };
 		A10000000000000000000027 /* StatusLineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000027 /* StatusLineView.swift */; };
+		A10000000000000000000030 /* Deployment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000030 /* Deployment.swift */; };
+		A10000000000000000000031 /* InstallationServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000031 /* InstallationServices.swift */; };
+		A1000000000000000000002F /* IntegrationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002F /* IntegrationManager.swift */; };
 		A10000000000000000000019 /* ManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000019 /* ManagementView.swift */; };
 		A10000000000000000000018 /* ManagementWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* ManagementWindow.swift */; };
 		A1000000000000000000000A /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000A /* MenuBarView.swift */; };
@@ -39,6 +42,9 @@
 		A20000000000000000000008 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
 		A2000000000000000000001E /* SettingsWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWatcher.swift; sourceTree = "<group>"; };
 		A20000000000000000000027 /* StatusLineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusLineView.swift; sourceTree = "<group>"; };
+		A20000000000000000000030 /* Deployment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Deployment.swift; sourceTree = "<group>"; };
+		A20000000000000000000031 /* InstallationServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallationServices.swift; sourceTree = "<group>"; };
+		A2000000000000000000002F /* IntegrationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationManager.swift; sourceTree = "<group>"; };
 		A20000000000000000000019 /* ManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagementView.swift; sourceTree = "<group>"; };
 		A20000000000000000000018 /* ManagementWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagementWindow.swift; sourceTree = "<group>"; };
 		A2000000000000000000000A /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
@@ -100,6 +106,7 @@
 				A50000000000000000000004 /* ClaudeCode */,
 				A50000000000000000000005 /* Interface */,
 				A50000000000000000000006 /* Network */,
+				A50000000000000000000007 /* Installation */,
 				A2000000000000000000000E /* Assets.xcassets */,
 				A20000000000000000000010 /* AppIcon.icns */,
 				A20000000000000000000025 /* statusline.sh */,
@@ -154,6 +161,16 @@
 				A2000000000000000000002A /* WiFiMonitor.swift */,
 			);
 			path = Network;
+			sourceTree = "<group>";
+		};
+		A50000000000000000000007 /* Installation */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000030 /* Deployment.swift */,
+				A20000000000000000000031 /* InstallationServices.swift */,
+				A2000000000000000000002F /* IntegrationManager.swift */,
+			);
+			path = Installation;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -215,6 +232,9 @@
 				A10000000000000000000008 /* SettingsStore.swift in Sources */,
 				A1000000000000000000001E /* SettingsWatcher.swift in Sources */,
 				A10000000000000000000027 /* StatusLineView.swift in Sources */,
+				A10000000000000000000030 /* Deployment.swift in Sources */,
+				A10000000000000000000031 /* InstallationServices.swift in Sources */,
+				A1000000000000000000002F /* IntegrationManager.swift in Sources */,
 				A10000000000000000000019 /* ManagementView.swift in Sources */,
 				A10000000000000000000018 /* ManagementWindow.swift in Sources */,
 				A1000000000000000000000A /* MenuBarView.swift in Sources */,
@@ -304,7 +324,7 @@
 				CODE_SIGN_ENTITLEMENTS = "";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -332,7 +352,7 @@
 				CODE_SIGN_ENTITLEMENTS = "";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
