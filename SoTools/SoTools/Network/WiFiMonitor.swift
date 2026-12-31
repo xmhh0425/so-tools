@@ -9,6 +9,9 @@ import os.log
 final class WiFiMonitor: NSObject, CLLocationManagerDelegate, CWEventDelegate {
     let policy = NetworkPolicy.bundled
     private(set) var snapshot = NetworkSnapshot.unknown("starting")
+    private(set) var protection = Protection.enabled
+    private(set) var browserSession: String?
+    private(set) var protectionError: String?
     private(set) var rules = BrowserRules.waiting
     private(set) var additionalSSIDs = UserDefaults.standard.stringArray(forKey: "additionalBlockedSSIDs") ?? []
     var blockedSSIDs: [String] { (policy?.blockedSSIDs ?? []) + additionalSSIDs }
@@ -63,6 +66,7 @@ final class WiFiMonitor: NSObject, CLLocationManagerDelegate, CWEventDelegate {
         messages.addObserver(self, selector: #selector(handleMessage), name: NetworkChannel.refresh, object: NetworkChannel.appID)
         messages.addObserver(self, selector: #selector(handleMessage), name: NetworkChannel.showSettings, object: NetworkChannel.appID)
         messages.addObserver(self, selector: #selector(handleMessage), name: NetworkChannel.rulesUpdated, object: NetworkChannel.appID)
+        messages.addObserver(self, selector: #selector(handleMessage), name: NetworkChannel.browserSession, object: NetworkChannel.appID)
 
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.tick() }
         self.timer = timer
@@ -94,6 +98,25 @@ final class WiFiMonitor: NSObject, CLLocationManagerDelegate, CWEventDelegate {
         }
     }
 
+    func setProtection(_ action: String) {
+        guard let setting = Protection.setting(action, session: browserSession) else { return }
+        do {
+            try setting.save(at: NetworkChannel.stateURL)
+            protectionError = nil
+            refresh()
+        } catch {
+            protectionError = "无法保存网络保护设置，请检查 So Tools 目录的写入权限。"
+        }
+    }
+
+    private func readProtection() {
+        let current = Protection.load(at: NetworkChannel.stateURL, session: browserSession)
+        if current != protection {
+            protection = current
+            rules = .waiting
+        }
+    }
+
     func setBlocked(_ name: String, blocked: Bool) {
         guard NetworkPolicy.validSSID(name), let policy,
               !policy.blockedSSIDs.contains(name) else { return }
@@ -111,13 +134,27 @@ final class WiFiMonitor: NSObject, CLLocationManagerDelegate, CWEventDelegate {
             case NetworkChannel.refresh: self.refresh()
             case NetworkChannel.showSettings: self.onOpenSettings?()
             case NetworkChannel.rulesUpdated: self.confirm(message.userInfo)
+            case NetworkChannel.browserSession: self.updateBrowserSession(message.userInfo?["session"] as? String)
             default: break
             }
         }
     }
 
+    private func updateBrowserSession(_ session: String?) {
+        if let session, UUID(uuidString: session) == nil { return }
+        guard browserSession != session else { return }
+        browserSession = session
+        readProtection()
+        rules = .waiting
+    }
+
     private func confirm(_ info: [AnyHashable: Any]?) {
         guard let confirmed = BrowserRules.confirmation(info, instance: instance, revisions: lastChange...revision) else { return }
+        if let session = info?["session"] as? String, UUID(uuidString: session) != nil {
+            browserSession = session
+        }
+        readProtection()
+        guard info?["mode"] as? String == protection.mode.rawValue else { return }
         lastConfirmation = Date()
         rules = confirmed
     }
@@ -184,6 +221,7 @@ final class WiFiMonitor: NSObject, CLLocationManagerDelegate, CWEventDelegate {
     }
 
     private func publish(_ state: NetworkSnapshot) {
+        readProtection()
         revision += 1
         var output = state.dictionary
         output["protocolVersion"] = 1

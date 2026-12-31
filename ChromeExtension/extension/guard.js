@@ -6,6 +6,9 @@ export const RESOURCE_TYPES = [
 ];
 
 export const REASONS = {
+  disabled: '网络保护已关闭，允许网页联网',
+  timed: '网络保护已暂停，允许网页联网',
+  session: '已暂停，Chrome 重启后恢复',
   starting: '正在确认当前 WiFi',
   protected_network: '已连接受限制的 WiFi',
   other_network: '已确认连接其他 WiFi',
@@ -65,6 +68,21 @@ export function validateSnapshot(message, policy, now = Date.now()) {
     return {verdict: 'blocked', reason: 'protected_network', ssids, blockedSSIDs};
   }
   return {verdict: 'allow', reason: 'other_network', ssids, blockedSSIDs};
+}
+
+export function applyProtection(snapshot, message, session, now = Date.now()) {
+  const remaining = message.untilMs - now;
+  const timed = message.mode === 'timed' && Number.isSafeInteger(message.untilMs) &&
+    remaining > 0 && remaining <= 3601000;
+  const forSession = message.mode === 'session' && message.session === session;
+  const bypass = message.mode === 'disabled' || timed || forSession;
+  return {
+    ...snapshot,
+    mode: bypass ? message.mode : 'enabled',
+    untilMs: timed ? message.untilMs : null,
+    verdict: bypass ? 'allow' : snapshot.verdict,
+    reason: bypass ? message.mode : snapshot.reason,
+  };
 }
 
 // All changes run serially; a newer deny always follows an already-started allow.

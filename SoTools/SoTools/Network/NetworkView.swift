@@ -7,6 +7,34 @@ struct NetworkView: View {
     var body: some View {
         let snapshot = network.snapshot
         Form {
+            Section("网络保护") {
+                Toggle("启用网络保护", isOn: Binding(
+                    get: { network.protection.mode != .disabled },
+                    set: { network.setProtection($0 ? "enable" : "disable") }
+                )).toggleStyle(.switch)
+                switch network.protection.mode {
+                case .enabled:
+                    Menu("临时暂停") {
+                        Button("暂停 15 分钟") { network.setProtection("15m") }
+                        Button("暂停 1 小时") { network.setProtection("1h") }
+                        Button("暂停至 Chrome 重启") { network.setProtection("session") }
+                            .disabled(network.browserSession == nil)
+                    }.fixedSize()
+                case .disabled:
+                    Text("保护已关闭，允许网页联网").foregroundStyle(.secondary)
+                case .timed, .session:
+                    HStack {
+                        if let end = network.protection.untilMs {
+                            Text("已暂停，\(Date(timeIntervalSince1970: Double(end) / 1000), style: .time) 恢复")
+                        } else {
+                            Text("已暂停，Chrome 重启后恢复")
+                        }
+                        Spacer()
+                        Button("立即恢复") { network.setProtection("enable") }
+                    }
+                }
+                if let error = network.protectionError { Text(error).foregroundStyle(.red) }
+            }
             Section("当前网络") {
                 LabeledContent("WiFi 名称", value: snapshot.networkName)
                 HStack {
@@ -41,7 +69,7 @@ struct NetworkView: View {
             } header: {
                 Text("受限制的 WiFi")
             } footer: {
-                Text("连接列表中的任一网络，或无法确认 WiFi 名称时，扩展会阻止新网页请求。已建立的连接可能继续传输数据。")
+                Text("保护生效时，连接列表中的任一网络，或无法确认 WiFi 名称时，扩展会阻止新网页请求。已建立的连接可能继续传输数据。")
             }
         }
         .formStyle(.grouped)

@@ -58,6 +58,19 @@ class NativeBridgeTests(unittest.TestCase):
         self.assertLess(size, 100000)
         return json.loads(self.read_exact(size))
 
+    def send(self, **value):
+        body = json.dumps(value).encode()
+        self.process.stdin.write(struct.pack('<I', len(body)) + body)
+        self.process.stdin.flush()
+
+    def message_until(self, predicate):
+        end = time.monotonic() + 4
+        while time.monotonic() < end:
+            message = self.message()
+            if predicate(message):
+                return message
+        self.fail('Native bridge did not return the expected message')
+
     def test_missing_state_is_unknown(self):
         self.start()
         self.assertEqual(self.message()['reason'], 'helper_missing')
@@ -113,6 +126,51 @@ class NativeBridgeTests(unittest.TestCase):
         self.write_state(ssids=[])
         self.start()
         self.assertEqual(self.message()['verdict'], 'unknown')
+
+    def test_protection_actions_share_state_with_the_browser_session(self):
+        self.write_state()
+        self.start()
+        self.message()
+        session = '11111111-1111-1111-1111-111111111111'
+        self.send(type='browser_session', session=session)
+        self.message_until(lambda value: value.get('mode') == 'enabled')
+        request_id = 'pause-request'
+        self.send(type='protection', action='session', requestId=request_id)
+        paused = self.message_until(lambda value: value.get('reply', {}).get('requestId') == request_id)
+        self.assertTrue(paused['reply']['ok'])
+        self.assertEqual(paused['mode'], 'session')
+        self.assertEqual(paused['session'], session)
+        stored = json.loads((self.state.parent / 'protection.json').read_text())
+        self.assertEqual(stored, {'mode': 'session', 'session': session})
+        request_id = 'resume-request'
+        self.send(type='protection', action='enable', requestId=request_id)
+        resumed = self.message_until(lambda value: value.get('reply', {}).get('requestId') == request_id)
+        self.assertTrue(resumed['reply']['ok'])
+        self.assertEqual(resumed['mode'], 'enabled')
+
+    def test_session_pause_without_browser_session_is_rejected(self):
+        self.start()
+        self.message()
+        self.send(type='protection', action='session', requestId='invalid-session')
+        response = self.message_until(lambda value: value.get('reply', {}).get('requestId') == 'invalid-session')
+        self.assertFalse(response['reply']['ok'])
+        self.assertEqual(response['mode'], 'enabled')
+
+    def test_expired_or_foreign_session_pause_is_reported_as_enabled(self):
+        session = '11111111-1111-1111-1111-111111111111'
+        for protection in [
+            {'mode': 'timed', 'untilMs': int(time.time() * 1000) - 1},
+            {'mode': 'session', 'session': '22222222-2222-2222-2222-222222222222'},
+        ]:
+            with self.subTest(protection=protection):
+                self.tearDown()
+                self.setUp()
+                self.state.parent.mkdir(parents=True, exist_ok=True)
+                (self.state.parent / 'protection.json').write_text(json.dumps(protection))
+                self.start()
+                self.send(type='browser_session', session=session)
+                message = self.message_until(lambda value: value.get('mode') == 'enabled')
+                self.assertIsNone(message.get('session'))
 
     def test_invalid_json_never_allows(self):
         self.state.write_text('{broken')

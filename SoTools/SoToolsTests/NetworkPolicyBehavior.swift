@@ -27,6 +27,26 @@ struct NetworkPolicyBehavior {
         precondition(confirmation(applied: false) == .failed)
         precondition(confirmation(revision: 7) == nil && confirmation(revision: 11) == nil)
         precondition(confirmation(app: "previous") == nil && confirmation(verdict: "invalid") == nil)
+
+        let session = "11111111-1111-1111-1111-111111111111"
+        let now: Int64 = 1_000_000
+        let timed = Protection.setting("15m", session: nil, now: now)
+        precondition(timed?.mode == .timed && timed?.untilMs == now + 900_000)
+        precondition(Protection.setting("1h", session: nil, now: now)?.untilMs == now + 3_600_000)
+        precondition(Protection.setting("session", session: nil, now: now) == nil)
+        precondition(Protection.setting("session", session: session, now: now)?.session == session)
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let state = directory.appendingPathComponent("status.json")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try! timed!.save(at: state)
+        precondition(Protection.load(at: state, session: nil, now: now).mode == .timed)
+        precondition(Protection.load(at: state, session: nil, now: now + 900_000) == .enabled)
+        let sessionProtection = Protection.setting("session", session: session, now: now)!
+        try! sessionProtection.save(at: state)
+        precondition(Protection.load(at: state, session: session, now: now) == sessionProtection)
+        precondition(Protection.load(at: state, session: "22222222-2222-2222-2222-222222222222", now: now) == .enabled)
+
         print("NetworkPolicy：多接口判定、受限网络优先、名称校验和扩展执行回报检查通过")
     }
 }

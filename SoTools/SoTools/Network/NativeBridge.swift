@@ -10,6 +10,7 @@ final class NativeBridge {
     private let testing: Bool
     private let instance = UUID().uuidString
     private let heartbeat = DispatchSource.makeTimerSource(queue: .main)
+    private var browserSession: String?
     private var sequence = 0
     private var lastLaunch: TimeInterval = 0
 
@@ -122,18 +123,41 @@ final class NativeBridge {
                     self.launchApp(setup: false)
                     self.post(NetworkChannel.refresh)
                 }
+            case "browser_session":
+                guard let session = value["session"] as? String, UUID(uuidString: session) != nil else { continue }
+                DispatchQueue.main.async {
+                    self.browserSession = session
+                    self.post(NetworkChannel.browserSession, info: ["session": session])
+                    self.sendStatus()
+                }
+            case "protection":
+                guard let action = value["action"] as? String, let id = value["requestId"] as? String else { continue }
+                DispatchQueue.main.async {
+                    var saved = false
+                    if let setting = Protection.setting(action, session: self.browserSession) {
+                        do {
+                            try setting.save(at: self.stateURL)
+                            saved = true
+                            self.post(NetworkChannel.refresh)
+                        } catch { saved = false }
+                    }
+                    self.sendStatus(reply: ["requestId": id, "ok": saved])
+                }
             case "rules_applied":
                 guard let instance = value["helperInstance"] as? String,
                       let revision = value["revision"] as? Int,
                       let verdict = value["verdict"] as? String,
                       let applied = value["applied"] as? Bool else { continue }
                 post(NetworkChannel.rulesUpdated, info: [
-                    "helperInstance": instance, "revision": revision, "verdict": verdict, "applied": applied
+                    "helperInstance": instance, "revision": revision, "verdict": verdict, "applied": applied,
+                    "session": value["session"] as? String ?? "",
+                    "mode": value["mode"] as? String ?? "enabled"
                 ])
             default: continue
             }
         }
         // Chrome closed the port: exit this bridge, leaving the menu application alone.
+        post(NetworkChannel.browserSession)
         exit(0)
     }
 
@@ -145,7 +169,7 @@ final class NativeBridge {
         NativeBridge(stateURL: NetworkChannel.stateURL, testing: false).run()
     }
 
-    private func sendStatus() {
+    private func sendStatus(reply: [String: Any]? = nil) {
         var state = readState()
         let now = Date().timeIntervalSince1970
         if ["helper_missing", "helper_stale"].contains(state["reason"] as? String ?? ""),
@@ -158,6 +182,11 @@ final class NativeBridge {
         state["hostInstance"] = instance
         state["sequence"] = sequence
         state["sentAtMs"] = now * 1000
+        let protection = Protection.load(at: stateURL, session: browserSession)
+        state["mode"] = protection.mode.rawValue
+        state["untilMs"] = protection.untilMs
+        state["session"] = protection.session
+        state["reply"] = reply
         send(state)
     }
 

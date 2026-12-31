@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRuleController, validateSnapshot, ALLOW_RULE_ID} from '../extension/guard.js';
+import {applyProtection, createRuleController, validateSnapshot, ALLOW_RULE_ID} from '../extension/guard.js';
 
 const policy = {blockedSSIDs: ['ZYQ'], heartbeatTimeoutMs: 8000};
 const time = 100000;
@@ -19,6 +19,17 @@ test('protected WiFi takes precedence, including simultaneous interfaces', () =>
   assert.equal(validateSnapshot(good, policy, time).verdict, 'allow');
   assert.equal(validateSnapshot({...good, ssids: ['Home', 'ZYQ']}, policy, time).verdict, 'blocked');
   assert.equal(validateSnapshot({...good, verdict: 'unknown', reason: 'location_denied'}, policy, time).verdict, 'unknown');
+});
+
+test('protection modes override only with valid pause state', () => {
+  const blocked = {verdict: 'blocked', reason: 'protected_network', ssids: ['ZYQ']};
+  const session = '11111111-1111-1111-1111-111111111111';
+  assert.equal(applyProtection(blocked, {mode: 'disabled'}, session, time).verdict, 'allow');
+  assert.equal(applyProtection(blocked, {mode: 'timed', untilMs: time + 1000}, session, time).reason, 'timed');
+  assert.equal(applyProtection(blocked, {mode: 'timed', untilMs: time - 1}, session, time).verdict, 'blocked');
+  assert.equal(applyProtection(blocked, {mode: 'session', session}, session, time).reason, 'session');
+  assert.equal(applyProtection(blocked, {mode: 'session', session: '22222222-2222-2222-2222-222222222222'}, session, time).verdict, 'blocked');
+  assert.equal(applyProtection(blocked, {mode: 'timed', untilMs: time + 3601001}, session, time).verdict, 'blocked');
 });
 
 test('local policy can extend but never replace the packaged list', () => {

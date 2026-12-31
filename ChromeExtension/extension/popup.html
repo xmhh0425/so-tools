@@ -7,7 +7,18 @@
 </head>
 <body>
   <main>
-    <header><img src="icons/icon48.png" alt="" width="26" height="26"><strong>So Tools</strong></header>
+    <header><img src="icons/icon48.png" alt="" width="26" height="26"><strong>So Tools</strong>
+      <label>网络保护 <input id="protection" type="checkbox" role="switch" disabled></label>
+    </header>
+    <div class="controls">
+      <select id="pause" aria-label="临时暂停" disabled>
+        <option value="">临时暂停</option>
+        <option value="15m">暂停 15 分钟</option>
+        <option value="1h">暂停 1 小时</option>
+        <option value="session">暂停至 Chrome 重启</option>
+      </select>
+      <button id="resume" hidden>立即恢复</button>
+    </div>
     <div class="headline"><span id="indicator"></span>
     <h1 id="verdict">正在检查</h1></div>
     <p id="reason" role="status">正在读取状态…</p>

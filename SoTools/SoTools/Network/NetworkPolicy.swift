@@ -46,6 +46,7 @@ enum NetworkChannel {
     static let refresh = Notification.Name(appID + ".refresh")
     static let showSettings = Notification.Name(appID + ".setup")
     static let rulesUpdated = Notification.Name(appID + ".rules")
+    static let browserSession = Notification.Name(appID + ".browser-session")
 }
 
 struct NetworkSnapshot: Equatable {
@@ -105,5 +106,52 @@ enum BrowserRules: String {
               let applied = info["applied"] as? Bool else { return nil }
         if !applied { return .failed }
         return verdict == "allow" ? .allowed : .blocked
+    }
+}
+
+/// Shared by the menu app and native host. Network samples never overwrite user settings.
+struct Protection: Codable, Equatable {
+    enum Mode: String, Codable { case enabled, disabled, timed, session }
+    let mode: Mode
+    private(set) var untilMs: Int64?
+    private(set) var session: String?
+
+    static let enabled = Protection(mode: .enabled)
+    static var nowMs: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+
+    static func setting(_ action: String, session: String?, now: Int64 = nowMs) -> Self? {
+        switch action {
+        case "enable": return .enabled
+        case "disable": return Self(mode: .disabled)
+        case "15m", "1h": return Self(mode: .timed, untilMs: now + (action == "15m" ? 900_000 : 3_600_000))
+        case "session":
+            guard let session, UUID(uuidString: session) != nil else { return nil }
+            return Self(mode: .session, session: session)
+        default: return nil
+        }
+    }
+
+    private static func file(_ state: URL) -> URL {
+        state.deletingLastPathComponent().appendingPathComponent("protection.json")
+    }
+
+    func save(at state: URL) throws {
+        let url = Self.file(state)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    static func load(at state: URL, session: String?, now: Int64 = nowMs) -> Self {
+        guard let data = try? Data(contentsOf: file(state)),
+              let value = try? JSONDecoder().decode(Self.self, from: data) else { return .enabled }
+        switch value.mode {
+        case .timed:
+            guard let end = value.untilMs, end > now, end <= now + 3_600_000 else { return .enabled }
+        case .session:
+            guard let session, UUID(uuidString: session) != nil, session == value.session else { return .enabled }
+        case .enabled, .disabled: break
+        }
+        return value
     }
 }
