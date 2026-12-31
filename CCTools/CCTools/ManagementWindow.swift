@@ -5,7 +5,6 @@ import AppKit
 final class ManagementWindowController {
     private var window: NSWindow?
     private weak var coordinator: AppCoordinator?
-    private var managementView: ManagementView?
 
     init(coordinator: AppCoordinator?) {
         self.coordinator = coordinator
@@ -15,19 +14,16 @@ final class ManagementWindowController {
         self.coordinator = coordinator
     }
 
-    func showWindow(page: ManagementPage = .config) {
+    func showWindow() {
         guard let coordinator else { return }
 
         if let window, window.isVisible {
-            // Switch to requested page if provided
-            managementView?.selectedPage = page
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
 
-        let mv = ManagementView(coordinator: coordinator, selectedPage: page)
-        self.managementView = mv
+        let mv = ManagementView(coordinator: coordinator)
 
         let newWindow = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),

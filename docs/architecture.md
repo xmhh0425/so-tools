@@ -1,52 +1,12 @@
 # 项目架构与维护入口
 
-so-tools 在同一仓库维护 Claude Code 通知、状态栏和 Chrome WiFi 请求控制。根目录 `Makefile` 统一构建与验证；组件保留独立的运行入口。
-
-## 运行链路
-
-```mermaid
-flowchart LR
-    CC[Claude Code] -->|command hook| Bridge[notify-cc-tools.sh]
-    CC -->|HTTP hook| Server[CC Tools HTTPServer]
-    Bridge -->|HTTP POST| Server
-    Server --> Coordinator[AppCoordinator]
-    Coordinator --> Floating[浮窗 / 系统通知]
-    Coordinator --> History[HistoryStore]
-    CC -->|状态栏 JSON| Status[statusline.sh]
-    Transcript[会话 transcript] --> Status
-    WiFi[CoreWLAN / CoreLocation] --> Helper[Chrome WiFi Guard.app]
-    Helper --> State[本机 status.json]
-    State --> Native[Native Messaging 桥接]
-    Native --> Extension[Chrome MV3 扩展]
-    Extension --> Rules[目标资料的新网页请求规则]
-```
-
-CC Tools 使用 SwiftUI、AppKit 和 Network.framework，目标 macOS 14+。`CCToolsApp.swift` 中的 `AppCoordinator` 组织通知、配置观察及管理窗口；`HTTPParser` / `HTTPServer` 接收三个通知端点和 `UserPromptSubmit` 控制端点。菜单栏面板与管理窗口分别由 `StatusBarController` 和 `ManagementWindowController` 管理。
+CC Tools 在菜单栏中管理 Claude Code 设置，状态栏脚本随应用打包，直接读取会话 transcript 中的 Skill 历史。
 
 Chrome WiFi Guard 使用独立 bundle ID、定位授权和登录启动项，目标 macOS 13+。其 `native/main.swift` 根据启动参数作为菜单栏应用或 Native Messaging 进程运行；桥接进程读取辅助程序状态，不自行请求定位授权。扩展只控制加载它的 Chrome 资料。部署及协议边界见 [组件 README](../chrome-wifi-guard/README.md)。
 
 ## Claude Code 配置
 
-`~/.claude/settings.json` 是实际运行配置。`SettingsManager` 承担桌面端读写、修复与通知 hook 的归属判断；`ConfigView` 调用相同的判断和合并函数维护编辑草稿，点击保存后落盘。
-
-通知事件与路径固定对应：
-
-| 事件 | HTTP 路径 |
-|---|---|
-| `Stop` | `/hook/stop` |
-| `Notification` | `/hook/notification` |
-| `StopFailure` | `/hook/stopfailure` |
-| `UserPromptSubmit` | `/hook/userpromptsubmit` |
-
-`UserPromptSubmit` 用于取消挂起的提醒并启动新一轮检测，不直接生成通知。`StopNotificationDebouncer` 与 `TranscriptWatcher` 负责延迟确认、去重和快速检测。
-
-桌面端的对应关系集中在 `SettingsManager.managedSpecs`。健康检查同时支持指向本机对应路径的 HTTP hook，以及 `notify-cc-tools.sh` command hook；远端同名 HTTP 路径不计入本项目。
-
-`fix-settings.sh` 提供无需启动 GUI 的修复入口。它与桌面端遵守相同的合并约定：优先保留已有 HTTP 通知 hook，补齐缺失事件，移除失效 Skill 脚本引用。修改 hook 时以 handler 为单位，保留同组其他工具及分组元数据。双方使用 `tests/fixtures/settings-mixed.json` 验证这些约定。
-
-状态栏直接解析 transcript 中的 Skill 调用。它不依赖 `PreToolUse` 或 `UserPromptExpansion` 追踪脚本，也不写共享日志。通知桥接读取 CC Tools 写出的端口文件，校验端口后将事件异步发往本机，并设置连接和总请求时限。
-
-`SettingsWatcher` 跟踪配置文件的原子替换。应用自写入时抑制变更回调，同时重新观察替换后的文件，确保后续外部修改仍可触发检测。
+SettingsManager 为命令行和管理窗口提供同一套迁移、修复和原子写入逻辑。SettingsStore 持有草稿、磁盘快照和冲突状态。SettingsWatcher 通过文件事件重新绑定原子替换后的文件，并对比内容区分自写入和外部变更。
 
 ## 源码、配置与产物
 

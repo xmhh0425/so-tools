@@ -8,74 +8,42 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* CCToolsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* CCToolsApp.swift */; };
-		A10000000000000000000002 /* HTTPParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* HTTPParser.swift */; };
-		A10000000000000000000003 /* HTTPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* HTTPServer.swift */; };
-		A10000000000000000000004 /* HookPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* HookPayload.swift */; };
 		A10000000000000000000005 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* Models.swift */; };
-		A10000000000000000000006 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* NotificationManager.swift */; };
-		A10000000000000000000007 /* HistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* HistoryStore.swift */; };
 		A10000000000000000000008 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* SettingsStore.swift */; };
 		A10000000000000000000009 /* SettingsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* SettingsManager.swift */; };
 		A1000000000000000000000A /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000A /* MenuBarView.swift */; };
-		A1000000000000000000000B /* HistoryRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000B /* HistoryRowView.swift */; };
 
 		A1000000000000000000000E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000E /* Assets.xcassets */; };
 		A1000000000000000000000F /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* AppIcon.icns */; };
-		A10000000000000000000010 /* FloatingNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* FloatingNotificationManager.swift */; };
-		A10000000000000000000011 /* FloatingNotificationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* FloatingNotificationViewModel.swift */; };
-		A10000000000000000000012 /* FloatingNotificationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* FloatingNotificationView.swift */; };
-		A10000000000000000000013 /* NotificationStackViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* NotificationStackViewModel.swift */; };
-		A10000000000000000000014 /* NotificationStackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000015 /* NotificationStackView.swift */; };
-		A10000000000000000000015 /* TranscriptReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000016 /* TranscriptReader.swift */; };
-		A10000000000000000000016 /* PassThroughWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* PassThroughWindow.swift */; };
 		A10000000000000000000018 /* ManagementWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* ManagementWindow.swift */; };
 		A10000000000000000000019 /* ManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000019 /* ManagementView.swift */; };
 
-		A1000000000000000000001D /* NotificationHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001D /* NotificationHistoryView.swift */; };
 		A1000000000000000000001E /* SettingsWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001E /* SettingsWatcher.swift */; };
 		A1000000000000000000001F /* ConfigView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001F /* ConfigView.swift */; };
-		A10000000000000000000020 /* MenuPanelLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000020 /* MenuPanelLayout.swift */; };
 		A10000000000000000000021 /* PanelFocusAutoCloser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000021 /* PanelFocusAutoCloser.swift */; };
 		A10000000000000000000022 /* CodeTextEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000022 /* CodeTextEditor.swift */; };
-		A10000000000000000000023 /* StopNotificationDebouncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000023 /* StopNotificationDebouncer.swift */; };
-		A10000000000000000000024 /* TranscriptWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000024 /* TranscriptWatcher.swift */; };
+		A10000000000000000000025 /* statusline.sh in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000025 /* statusline.sh */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A20000000000000000000001 /* CCToolsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CCToolsApp.swift; sourceTree = "<group>"; };
-		A20000000000000000000002 /* HTTPParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPParser.swift; sourceTree = "<group>"; };
-		A20000000000000000000003 /* HTTPServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPServer.swift; sourceTree = "<group>"; };
-		A20000000000000000000004 /* HookPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HookPayload.swift; sourceTree = "<group>"; };
 		A20000000000000000000005 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
-		A20000000000000000000006 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
-		A20000000000000000000007 /* HistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStore.swift; sourceTree = "<group>"; };
 		A20000000000000000000008 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
 		A20000000000000000000009 /* SettingsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsManager.swift; sourceTree = "<group>"; };
 		A2000000000000000000000A /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
-		A2000000000000000000000B /* HistoryRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryRowView.swift; sourceTree = "<group>"; };
 
 		A30000000000000000000001 /* CCTools.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CCTools.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2000000000000000000000E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A2000000000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000000000000000000010 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = archive.icns; path = AppIcon.icns; sourceTree = "<group>"; };
-		A20000000000000000000011 /* FloatingNotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingNotificationManager.swift; sourceTree = "<group>"; };
-		A20000000000000000000012 /* FloatingNotificationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingNotificationViewModel.swift; sourceTree = "<group>"; };
-		A20000000000000000000013 /* FloatingNotificationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingNotificationView.swift; sourceTree = "<group>"; };
-		A20000000000000000000014 /* NotificationStackViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationStackViewModel.swift; sourceTree = "<group>"; };
-		A20000000000000000000015 /* NotificationStackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationStackView.swift; sourceTree = "<group>"; };
-		A20000000000000000000016 /* TranscriptReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptReader.swift; sourceTree = "<group>"; };
-		A20000000000000000000017 /* PassThroughWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassThroughWindow.swift; sourceTree = "<group>"; };
 		A20000000000000000000018 /* ManagementWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagementWindow.swift; sourceTree = "<group>"; };
 		A20000000000000000000019 /* ManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagementView.swift; sourceTree = "<group>"; };
 
-		A2000000000000000000001D /* NotificationHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationHistoryView.swift; sourceTree = "<group>"; };
 		A2000000000000000000001E /* SettingsWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWatcher.swift; sourceTree = "<group>"; };
 		A2000000000000000000001F /* ConfigView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigView.swift; sourceTree = "<group>"; };
-		A20000000000000000000020 /* MenuPanelLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuPanelLayout.swift; sourceTree = "<group>"; };
 		A20000000000000000000021 /* PanelFocusAutoCloser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelFocusAutoCloser.swift; sourceTree = "<group>"; };
 		A20000000000000000000022 /* CodeTextEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeTextEditor.swift; sourceTree = "<group>"; };
-		A20000000000000000000023 /* StopNotificationDebouncer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StopNotificationDebouncer.swift; sourceTree = "<group>"; };
-		A20000000000000000000024 /* TranscriptWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptWatcher.swift; sourceTree = "<group>"; };
+		A20000000000000000000025 /* statusline.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = ../statusline/statusline.sh; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -85,6 +53,7 @@
 			files = (
 				A1000000000000000000000E /* Assets.xcassets in Resources */,
 				A1000000000000000000000F /* AppIcon.icns in Resources */,
+				A10000000000000000000025 /* statusline.sh in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -114,37 +83,21 @@
 			children = (
 				A20000000000000000000001 /* CCToolsApp.swift */,
 				A20000000000000000000005 /* Models.swift */,
-				A20000000000000000000004 /* HookPayload.swift */,
-				A20000000000000000000003 /* HTTPServer.swift */,
-				A20000000000000000000002 /* HTTPParser.swift */,
-				A20000000000000000000006 /* NotificationManager.swift */,
-				A20000000000000000000007 /* HistoryStore.swift */,
 				A20000000000000000000008 /* SettingsStore.swift */,
 				A20000000000000000000009 /* SettingsManager.swift */,
-				A20000000000000000000020 /* MenuPanelLayout.swift */,
 				A20000000000000000000021 /* PanelFocusAutoCloser.swift */,
 				A2000000000000000000000A /* MenuBarView.swift */,
-				A2000000000000000000000B /* HistoryRowView.swift */,
 
 				A2000000000000000000000E /* Assets.xcassets */,
 				A2000000000000000000000F /* Info.plist */,
 				A20000000000000000000010 /* AppIcon.icns */,
-				A20000000000000000000011 /* FloatingNotificationManager.swift */,
-				A20000000000000000000012 /* FloatingNotificationViewModel.swift */,
-				A20000000000000000000013 /* FloatingNotificationView.swift */,
-				A20000000000000000000014 /* NotificationStackViewModel.swift */,
-				A20000000000000000000015 /* NotificationStackView.swift */,
-				A20000000000000000000016 /* TranscriptReader.swift */,
-				A20000000000000000000017 /* PassThroughWindow.swift */,
+				A20000000000000000000025 /* statusline.sh */,
 				A20000000000000000000018 /* ManagementWindow.swift */,
 				A20000000000000000000019 /* ManagementView.swift */,
 
-				A2000000000000000000001D /* NotificationHistoryView.swift */,
 				A2000000000000000000001E /* SettingsWatcher.swift */,
 				A2000000000000000000001F /* ConfigView.swift */,
 				A20000000000000000000022 /* CodeTextEditor.swift */,
-				A20000000000000000000023 /* StopNotificationDebouncer.swift */,
-				A20000000000000000000024 /* TranscriptWatcher.swift */,
 			);
 			path = CCTools;
 			sourceTree = "<group>";
@@ -211,35 +164,18 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* CCToolsApp.swift in Sources */,
-				A10000000000000000000002 /* HTTPParser.swift in Sources */,
-				A10000000000000000000003 /* HTTPServer.swift in Sources */,
-				A10000000000000000000004 /* HookPayload.swift in Sources */,
 				A10000000000000000000005 /* Models.swift in Sources */,
-				A10000000000000000000006 /* NotificationManager.swift in Sources */,
-				A10000000000000000000007 /* HistoryStore.swift in Sources */,
 				A10000000000000000000008 /* SettingsStore.swift in Sources */,
 				A10000000000000000000009 /* SettingsManager.swift in Sources */,
 				A1000000000000000000000A /* MenuBarView.swift in Sources */,
-				A1000000000000000000000B /* HistoryRowView.swift in Sources */,
 
-				A10000000000000000000010 /* FloatingNotificationManager.swift in Sources */,
-				A10000000000000000000011 /* FloatingNotificationViewModel.swift in Sources */,
-				A10000000000000000000012 /* FloatingNotificationView.swift in Sources */,
-				A10000000000000000000013 /* NotificationStackViewModel.swift in Sources */,
-				A10000000000000000000014 /* NotificationStackView.swift in Sources */,
-				A10000000000000000000015 /* TranscriptReader.swift in Sources */,
-				A10000000000000000000016 /* PassThroughWindow.swift in Sources */,
 				A10000000000000000000018 /* ManagementWindow.swift in Sources */,
 				A10000000000000000000019 /* ManagementView.swift in Sources */,
 
-				A1000000000000000000001D /* NotificationHistoryView.swift in Sources */,
 				A1000000000000000000001E /* SettingsWatcher.swift in Sources */,
 				A1000000000000000000001F /* ConfigView.swift in Sources */,
-				A10000000000000000000020 /* MenuPanelLayout.swift in Sources */,
 				A10000000000000000000021 /* PanelFocusAutoCloser.swift in Sources */,
 				A10000000000000000000022 /* CodeTextEditor.swift in Sources */,
-				A10000000000000000000023 /* StopNotificationDebouncer.swift in Sources */,
-				A10000000000000000000024 /* TranscriptWatcher.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

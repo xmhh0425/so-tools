@@ -1,114 +1,107 @@
 import Foundation
+import Observation
 
-/// App settings backed by UserDefaults.
+/// Keep a draft across page changes and window closes. Only a deliberate save replaces it.
 @Observable
 final class SettingsStore {
-    var port: Int {
-        didSet { UserDefaults.standard.set(port, forKey: "port") }
-    }
-
-    var launchAtLogin: Bool {
-        didSet { UserDefaults.standard.set(launchAtLogin, forKey: "launchAtLogin") }
-    }
-
-    var soundEnabled: Bool {
-        didSet { UserDefaults.standard.set(soundEnabled, forKey: "soundEnabled") }
-    }
-
-    var floatingNotificationEnabled: Bool {
-        didSet { UserDefaults.standard.set(floatingNotificationEnabled, forKey: "floatingNotificationEnabled") }
-    }
-
-    var systemNotificationEnabled: Bool {
-        didSet { UserDefaults.standard.set(systemNotificationEnabled, forKey: "systemNotificationEnabled") }
-    }
-
-    var maxHistoryDisplay: Int {
-        didSet { UserDefaults.standard.set(maxHistoryDisplay, forKey: "maxHistoryDisplay") }
-    }
-
-    var stopDuration: Int {
-        didSet { UserDefaults.standard.set(stopDuration, forKey: "stopDuration") }
-    }
-
-    var notificationDuration: Int {
-        didSet { UserDefaults.standard.set(notificationDuration, forKey: "notificationDuration") }
-    }
-
-    var stopFailureDuration: Int {
-        didSet { UserDefaults.standard.set(stopFailureDuration, forKey: "stopFailureDuration") }
-    }
-
-    var configBrokenDuration: Int {
-        didSet { UserDefaults.standard.set(configBrokenDuration, forKey: "configBrokenDuration") }
-    }
-
+    let manager: SettingsManager
+    private let watcher: SettingsWatcher
+    private let defaults: UserDefaults
+    private var baseline: Data?
+    private(set) var statusLine: SettingsManager.StatusLine = .disabled
+    private(set) var needsMigration = false
+    private(set) var conflict = false
+    private(set) var errorMessage: String?
+    var draft = "{}"
     var autoFixOnDrift: Bool {
-        didSet { UserDefaults.standard.set(autoFixOnDrift, forKey: "autoFixOnDrift") }
+        didSet { defaults.set(autoFixOnDrift, forKey: "autoFixOnDrift") }
     }
 
-    /// “完成通知”延迟确认秒数：Stop 通知先挂起这么久，期间会话继续活动则撤销。0 表示立即通知。
-    var stopNotifyDelaySeconds: Int {
-        didSet { UserDefaults.standard.set(stopNotifyDelaySeconds, forKey: "stopNotifyDelaySeconds") }
-    }
-
-    /// 同一会话“已停下”通知的去重窗口（秒）：窗口内同一会话不再重复提醒。0 表示不去重。
-    var stopNotifyDedupSeconds: Int {
-        didSet { UserDefaults.standard.set(stopNotifyDedupSeconds, forKey: "stopNotifyDedupSeconds") }
-    }
-
-    /// 空闲提醒（Claude 空闲等待输入时也弹通知）。默认关：只在完成一轮回复时提醒。
-    var idleNotificationEnabled: Bool {
-        didSet { UserDefaults.standard.set(idleNotificationEnabled, forKey: "idleNotificationEnabled") }
-    }
-
-    /// 快速检测：盯住 transcript，一轮输出结束后几秒内提醒（Stop 钩子仍作兜底）。
-    var fastTurnDetectionEnabled: Bool {
-        didSet { UserDefaults.standard.set(fastTurnDetectionEnabled, forKey: "fastTurnDetectionEnabled") }
-    }
-
-    /// 前台是终端类应用时不提醒（避免打断正在看输出的你）。
-    var terminalFocusSuppressesNotifications: Bool {
-        didSet { UserDefaults.standard.set(terminalFocusSuppressesNotifications, forKey: "terminalFocusSuppressesNotifications") }
-    }
-
-    init() {
-        let defaults = UserDefaults.standard
-        // Register defaults
-        defaults.register(defaults: [
-            "port": 18765,
-            "launchAtLogin": false,
-            "soundEnabled": true,
-            "floatingNotificationEnabled": true,
-            "systemNotificationEnabled": false,
-            "maxHistoryDisplay": 20,
-            "stopDuration": 60,
-            "notificationDuration": 60,
-            "stopFailureDuration": 60,
-            "configBrokenDuration": 60,
-            "autoFixOnDrift": false,
-            "stopNotifyDelaySeconds": 120,
-            "stopNotifyDedupSeconds": 90,
-            "idleNotificationEnabled": false,
-            "fastTurnDetectionEnabled": true,
-            "terminalFocusSuppressesNotifications": true,
-        ])
-
-        self.port = defaults.integer(forKey: "port")
-        self.launchAtLogin = defaults.bool(forKey: "launchAtLogin")
-        self.soundEnabled = defaults.bool(forKey: "soundEnabled")
-        self.floatingNotificationEnabled = defaults.bool(forKey: "floatingNotificationEnabled")
-        self.systemNotificationEnabled = defaults.bool(forKey: "systemNotificationEnabled")
-        self.maxHistoryDisplay = defaults.integer(forKey: "maxHistoryDisplay")
-        self.stopDuration = defaults.integer(forKey: "stopDuration")
-        self.notificationDuration = defaults.integer(forKey: "notificationDuration")
-        self.stopFailureDuration = defaults.integer(forKey: "stopFailureDuration")
-        self.configBrokenDuration = defaults.integer(forKey: "configBrokenDuration")
+    init(manager: SettingsManager = SettingsManager(), defaults: UserDefaults = .standard) {
+        self.manager = manager
+        self.defaults = defaults
         self.autoFixOnDrift = defaults.bool(forKey: "autoFixOnDrift")
-        self.stopNotifyDelaySeconds = defaults.integer(forKey: "stopNotifyDelaySeconds")
-        self.stopNotifyDedupSeconds = defaults.integer(forKey: "stopNotifyDedupSeconds")
-        self.idleNotificationEnabled = defaults.bool(forKey: "idleNotificationEnabled")
-        self.fastTurnDetectionEnabled = defaults.bool(forKey: "fastTurnDetectionEnabled")
-        self.terminalFocusSuppressesNotifications = defaults.bool(forKey: "terminalFocusSuppressesNotifications")
+        watcher = SettingsWatcher(fileURL: manager.settingsPath)
+        manager.watcher = watcher
+        watcher.onChange = { [weak self] in self?.externalChange() }
+        watcher.start()
+        reload()
+    }
+
+    var isDirty: Bool { draft != (baseline.map { String(decoding: $0, as: UTF8.self) } ?? "{}") }
+    var parsedDraft: SettingsManager.Object? { try? SettingsManager.decode(Data(draft.utf8)) }
+    var canRepair: Bool { !isDirty && !conflict }
+    var summary: String {
+        if conflict { return "配置有冲突" }
+        if errorMessage != nil || statusLine == .invalid { return "请检查配置" }
+        if needsMigration { return "有旧配置待迁移" }
+        return "状态栏 · " + statusLine.label
+    }
+
+    func updateDraft(_ change: (inout SettingsManager.Object) -> Void) {
+        guard var settings = parsedDraft else { return }
+        change(&settings)
+        do { draft = String(decoding: try SettingsManager.encode(settings), as: UTF8.self) }
+        catch { errorMessage = error.localizedDescription }
+    }
+
+    func reload() {
+        do { load(try manager.read()) }
+        catch { errorMessage = error.localizedDescription }
+    }
+
+    func save() {
+        guard !conflict else { return }
+        do {
+            let data = Data(draft.utf8)
+            try manager.save(data, replacing: baseline)
+            load(data)
+        } catch SettingsManager.Failure.changed {
+            conflict = true
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func repair(installStatusLine: Bool = true) {
+        guard canRepair else { return }
+        do {
+            try manager.repairManaged(installStatusLine: installStatusLine)
+            reload()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    private func load(_ data: Data?) {
+        baseline = data
+        draft = data.map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        conflict = false
+        errorMessage = nil
+        guard var settings = parsedDraft else {
+            statusLine = .invalid
+            needsMigration = false
+            return
+        }
+        statusLine = manager.statusLine(in: settings)
+        needsMigration = manager.removeRetiredHooks(from: &settings) || statusLine == .legacy
+    }
+
+    /// Only restore a previously managed status line lost during an external rewrite.
+    /// A manual disable, a custom command, or a malformed file must never be overwritten.
+    func externalChange() {
+        do {
+            let updated = try manager.read()
+            if isDirty {
+                conflict = updated != baseline
+                return
+            }
+            let previous = baseline.flatMap { try? SettingsManager.decode($0) }
+            let restore = autoFixOnDrift && (statusLine == .bundled || statusLine == .legacy)
+            load(updated)
+            if restore, statusLine == .disabled, let previousLine = previous?["statusLine"] {
+                guard var settings = parsedDraft else { return }
+                settings["statusLine"] = previousLine
+                manager.enableStatusLine(in: &settings)
+                try manager.save(SettingsManager.encode(settings), replacing: updated)
+                reload()
+            }
+        } catch { errorMessage = error.localizedDescription }
     }
 }

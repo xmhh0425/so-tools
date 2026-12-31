@@ -13,7 +13,7 @@ help:
 	  'make check             语法检查、全部本地测试及两个 macOS 应用构建' \
 	  'make build             构建 CC Tools 和 Chrome WiFi Guard' \
 	  'make test              运行 Shell、Swift、扩展和 Native Messaging 测试' \
-	  'make test-shell        运行配置修复、通知桥接和状态栏测试' \
+	  'make test-shell        运行配置修复、旧配置迁移和状态栏测试' \
 	  'make test-app          运行 CC Tools Swift 行为测试' \
 	  'make test-wifi         构建并测试 Chrome WiFi Guard' \
 	  'make test-integration  使用隔离的 Chrome 资料运行浏览器联动测试' \
@@ -22,7 +22,7 @@ help:
 check: syntax test build
 
 syntax:
-	@for script in fix-settings.sh notify/*.sh statusline/*.sh; do bash -n "$$script" || exit; done
+	@for script in fix-settings.sh statusline/*.sh; do bash -n "$$script" || exit; done
 	@for script in chrome-wifi-guard/extension/*.js; do "$(NODE)" --check "$$script" || exit; done
 	@"$(PYTHON)" -c 'import ast, json; from pathlib import Path; roots = [Path("tests"), Path("chrome-wifi-guard"), Path("CCTools/CCTools/Assets.xcassets")]; files = [p for root in roots for p in root.rglob("*") if not {".build", "__pycache__"}.intersection(p.parts)]; [ast.parse(p.read_text(), filename=str(p)) for p in files if p.suffix == ".py"]; [json.loads(p.read_text()) for p in files if p.suffix == ".json"]; print("Shell / JavaScript / Python / JSON 语法检查通过")'
 	@plutil -lint CCTools/CCTools/Info.plist CCTools/CCTools.xcodeproj/project.pbxproj chrome-wifi-guard/native/Info.plist
@@ -39,7 +39,7 @@ build-wifi:
 
 test: test-shell test-app test-wifi
 
-test-shell:
+test-shell: build-app
 	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py' -v
 
 test-app:
@@ -48,8 +48,8 @@ test-app:
 	  name=$$(basename "$$test" .swift); \
 	  printf 'Swift: %s\n' "$$name"; \
 	  xcrun swiftc -swift-version 5 -parse-as-library \
-	    CCTools/CCTools/MenuPanelLayout.swift CCTools/CCTools/PanelFocusAutoCloser.swift \
-	    CCTools/CCTools/SettingsManager.swift CCTools/CCTools/SettingsWatcher.swift \
+	    CCTools/CCTools/PanelFocusAutoCloser.swift \
+	    CCTools/CCTools/SettingsManager.swift CCTools/CCTools/SettingsWatcher.swift CCTools/CCTools/SettingsStore.swift \
 	    "$$test" -o ".build/tests/$$name"; \
 	  ".build/tests/$$name"; \
 	done

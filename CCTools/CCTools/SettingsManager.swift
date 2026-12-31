@@ -1,469 +1,246 @@
 import Foundation
-import os.log
 
-/// Unified representation of a hook entry, covering both HTTP and command types.
-struct HookConfig: Identifiable {
-    let event: String       // e.g. "Stop", "Notification", "PreToolUse"
-    let matcher: String     // e.g. "" or "Skill" or ".*"
-    let type: HookType      // .http or .command
-    let target: String      // URL for HTTP, script path for command
-
-    enum HookType: String {
-        case http
-        case command
-    }
-
-    var id: String { "\(event)-\(target)" }
-
-    /// Whether this hook is managed by this project (for display grouping).
-    var isProjectHook: Bool {
-        target.contains("so-tools") || target.contains("so-cc-tools")
-            || target.contains("claude-tools") || target.contains("CCTools")
-    }
-
-    /// Extract a short display name from the target (e.g. script filename).
-    var shortTarget: String {
-        if type == .http {
-            return "CC Tools"
-        }
-        return SettingsManager.dedupIdentifier(from: target)
-    }
-}
-
-/// Full representation of the statusLine configuration.
-struct StatusLineConfig {
-    var enabled: Bool
-    var command: String
-    var refreshInterval: Int
-}
-
-/// One unit of config this tool manages.
-struct ManagedHookSpec: Identifiable {
-    let event: String           // "Stop", "PreToolUse", ...
-    let matcher: String         // "", "Skill", ".*"
-    let path: String
-    let displayName: String
-
-    var id: String { event }
-}
-
-/// Health status of the managed configuration.
-struct ConfigHealth {
-    struct Item: Identifiable {
-        let id: String
-        let event: String
-        let label: String
-        let isPresent: Bool
-        let encoding: String?   // "http", "command", or nil
-    }
-    let items: [Item]
-    let statusLinePresent: Bool
-
-    var isHealthy: Bool {
-        items.allSatisfy(\.isPresent) && statusLinePresent
-    }
-
-    var missingCount: Int {
-        items.filter { !$0.isPresent }.count + (statusLinePresent ? 0 : 1)
-    }
-
-    /// Stable signature for edge-triggered transition detection.
-    var signature: String {
-        items.map { "\($0.event):\($0.isPresent ? 1 : 0)" }.joined(separator: ",")
-            + "|sl:\(statusLinePresent ? 1 : 0)"
-    }
-}
-
-/// Manages the full ~/.claude/settings.json: hooks, statusLine, and all other fields.
-/// Preserves unknown fields — only touches what it understands.
+/// The editor, installer and command-line repair share a single settings writer.
 final class SettingsManager {
-    private let logger = Logger(subsystem: "com.cc-tools", category: "SettingsManager")
+    typealias Object = [String: Any]
 
-    /// Canonical list of hooks managed by this tool. Single source of truth.
-    static let managedSpecs: [ManagedHookSpec] = [
-        ManagedHookSpec(event: "Stop", matcher: "", path: "/hook/stop", displayName: "Stop（任务完成）"),
-        ManagedHookSpec(event: "Notification", matcher: "", path: "/hook/notification", displayName: "Notification（等待输入）"),
-        ManagedHookSpec(event: "StopFailure", matcher: "", path: "/hook/stopfailure", displayName: "StopFailure（API 错误）"),
-        ManagedHookSpec(event: "UserPromptSubmit", matcher: "", path: "/hook/userpromptsubmit", displayName: "UserPromptSubmit（开始新一轮）"),
-    ]
-    static let notificationScript = "notify-cc-tools.sh"
+    enum StatusLine: Equatable {
+        case disabled, bundled, legacy, custom, invalid
 
-    /// Public path for SettingsWatcher access.
-    let settingsPath: URL
-
-    init(settingsPath: URL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".claude")
-            .appendingPathComponent("settings.json")) {
-        self.settingsPath = settingsPath
+        var label: String {
+            switch self {
+            case .disabled: return "未启用"
+            case .bundled: return "已启用"
+            case .legacy: return "需要迁移"
+            case .custom: return "自定义命令"
+            case .invalid: return "配置异常"
+            }
+        }
     }
 
-    /// Weak reference to watcher for self-write suppression.
+    enum Failure: LocalizedError {
+        case invalid, changed, missingScript
+
+        var errorDescription: String? {
+            switch self {
+            case .invalid: return "请检查 JSON 格式。设置、hooks 和 statusLine 应为对象。"
+            case .changed: return "文件已被外部修改。请先复制需要保留的修改，再重新加载。"
+            case .missingScript: return "找不到内置状态栏脚本，请检查应用是否完整。"
+            }
+        }
+    }
+
+    private static let home = FileManager.default.homeDirectoryForCurrentUser
+    static var defaultPath: URL {
+        if let path = ProcessInfo.processInfo.environment["CC_TOOLS_SETTINGS_PATH"], !path.isEmpty {
+            return URL(fileURLWithPath: path)
+        }
+        return home.appendingPathComponent(".claude/settings.json")
+    }
+
+    static var previousPort: Int? {
+        let path = ProcessInfo.processInfo.environment["CC_TOOLS_PORT_FILE"]
+            .map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".config/cc-tools/port")
+        guard let text = try? String(contentsOf: path, encoding: .utf8),
+              let port = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              (1...65535).contains(port) else { return nil }
+        return port
+    }
+
+    let settingsPath: URL
+    private let script: URL
+    private let previousPort: Int?
     weak var watcher: SettingsWatcher?
 
-    // MARK: - Read
-
-    func readAllHooks() -> [HookConfig] {
-        guard let settings = readSettings(),
-              let hooks = settings["hooks"] as? [String: Any] else {
-            return []
-        }
-
-        var result: [HookConfig] = []
-        for (event, groups) in hooks {
-            guard let groupList = groups as? [[String: Any]] else { continue }
-            for group in groupList {
-                let matcher = group["matcher"] as? String ?? ""
-                guard let handlers = group["hooks"] as? [[String: Any]] else { continue }
-                for handler in handlers {
-                    if let url = handler["url"] as? String, handler["type"] as? String == "http" {
-                        result.append(HookConfig(event: event, matcher: matcher, type: .http, target: url))
-                    } else if let command = handler["command"] as? String, handler["type"] as? String == "command" {
-                        result.append(HookConfig(event: event, matcher: matcher, type: .command, target: command))
-                    }
-                }
-            }
-        }
-        return result
+    init(settingsPath: URL = SettingsManager.defaultPath,
+         script: URL = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/statusline.sh"),
+         previousPort: Int? = SettingsManager.previousPort) {
+        self.settingsPath = settingsPath.resolvingSymlinksInPath()
+        self.script = script
+        self.previousPort = previousPort
     }
-
-    func readStatusLine() -> StatusLineConfig? {
-        guard let settings = readSettings(),
-              let sl = settings["statusLine"] as? [String: Any] else {
-            return nil
-        }
-        return StatusLineConfig(
-            enabled: true,
-            command: sl["command"] as? String ?? "",
-            refreshInterval: sl["refreshInterval"] as? Int ?? 5
-        )
-    }
-
-    func readFullSettings() -> [String: Any]? {
-        return readSettings()
-    }
-
-    func isHookInstalled(event: String, type: HookConfig.HookType? = nil, targetContains: String? = nil) -> Bool {
-        let hooks = readAllHooks()
-        return hooks.contains { hook in
-            hook.event == event
-                && (type == nil || hook.type == type)
-                && (targetContains == nil || hook.target.contains(targetContains!))
-        }
-    }
-
-    // MARK: - Health Check
-
-    /// Check health of all managed config items. Accepts BOTH http and command encodings.
-    func checkHealth() -> ConfigHealth {
-        let settings = readSettings() ?? [:]
-        let slPresent = readStatusLine()?.command.isEmpty == false
-
-        let items: [ConfigHealth.Item] = Self.managedSpecs.map { spec in
-            let matching = Self.notificationHandler(in: settings, spec: spec)
-            return ConfigHealth.Item(
-                id: spec.id,
-                event: spec.event,
-                label: spec.displayName,
-                isPresent: matching != nil,
-                encoding: matching?["type"] as? String
-            )
-        }
-
-        return ConfigHealth(items: items, statusLinePresent: slPresent)
-    }
-
-    // MARK: - Repair
 
     var defaultStatusLineCommand: String {
-        Self.scriptCommand("\(Self.resolveRepoBase(from: readAllHooks()))/statusline/statusline.sh")
+        "bash '\(script.path.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 
-    /// Native one-click fix: backup, resolve repo path, install missing hooks + statusLine.
-    func repairManaged() throws {
-        var settings = try loadSettings()
-        try backupSettings()
-        let existing = readAllHooks()
-        let repoBase = Self.resolveRepoBase(from: existing)
+    static func decode(_ data: Data) throws -> Object {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? Object else {
+            throw Failure.invalid
+        }
+        for key in ["hooks", "statusLine"] {
+            if let field = object[key], !(field is NSNull || field is Object) {
+                throw Failure.invalid
+            }
+        }
+        return object
+    }
 
-        // statusLine
-        let existingSL = readStatusLine()
-        let slCommand = existingSL?.command.isEmpty == false
-            ? existingSL!.command
-            : Self.scriptCommand("\(repoBase)/statusline/statusline.sh")
-        let slInterval = existingSL?.refreshInterval ?? 5
-        var statusLine = settings["statusLine"] as? [String: Any] ?? [:]
-        statusLine.merge(["type": "command", "command": slCommand, "refreshInterval": slInterval]) { _, new in new }
-        settings["statusLine"] = statusLine
+    static func encode(_ object: Object) throws -> Data {
+        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+    }
 
-        // Preserve native HTTP hooks; otherwise normalize the command bridge.
-        var hooks = settings["hooks"] as? [String: Any] ?? [:]
-        let notifyTarget = Self.scriptCommand("\(repoBase)/notify/\(Self.notificationScript)")
-        for spec in Self.managedSpecs {
-            var groups = hooks[spec.event] as? [[String: Any]] ?? []
-            if Self.notificationHandler(in: settings, spec: spec, type: .http) != nil {
-                groups = Self.removingHandlers(from: groups) { handler in
-                    handler["type"] as? String == "command" && Self.isManagedNotificationHandler(handler)
+    func read() throws -> Data? {
+        do { return try Data(contentsOf: settingsPath) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+    }
+
+    func statusLine(in settings: Object) -> StatusLine {
+        guard let line = settings["statusLine"] as? Object else { return .disabled }
+        guard let command = line["command"] as? String,
+              !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .invalid }
+        guard let path = Self.scriptPath(command) else { return .custom }
+        if path == script.path { return .bundled }
+        if path.hasSuffix("/So Tools.app/Contents/Resources/statusline.sh") { return .legacy }
+        let suffix = "/statusline/statusline.sh"
+        if path.hasSuffix(suffix) {
+            let root = String(path.dropLast(suffix.count))
+            if ["so-tools", "so-cc-tools", "claude-tools"].contains((root as NSString).lastPathComponent)
+                || hasLegacyScript(in: settings, root: root) {
+                return .legacy
+            }
+        }
+        return .custom
+    }
+
+    func enableStatusLine(in settings: inout Object) {
+        var line = settings["statusLine"] as? Object ?? [:]
+        line["type"] = "command"
+        line["command"] = defaultStatusLineCommand
+        if line["refreshInterval"] as? Int == nil { line["refreshInterval"] = 5 }
+        settings["statusLine"] = line
+    }
+
+    /// Migration leaves an intentionally absent status line off. Explicit repair can enable it.
+    @discardableResult
+    func repairManaged(installStatusLine: Bool = true) throws -> Bool {
+        let before = try read()
+        if before == nil && !installStatusLine { return false }
+        var settings = try before.map(Self.decode) ?? [:]
+        let original = try Self.encode(settings)
+        let state = statusLine(in: settings)
+        if state == .legacy || (installStatusLine && state != .custom) {
+            guard FileManager.default.isReadableFile(atPath: script.path) else { throw Failure.missingScript }
+            enableStatusLine(in: &settings)
+        }
+        removeRetiredHooks(from: &settings)
+        let updated = try Self.encode(settings)
+        guard updated != original else { return false }
+        try save(updated, replacing: before)
+        return true
+    }
+
+    /// Reject stale editor drafts and concurrent repairs before replacing the file.
+    func save(_ data: Data, replacing original: Data?) throws {
+        _ = try Self.decode(data)
+        let directory = settingsPath.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let descriptor = open(directory.path, O_RDONLY)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(descriptor) }
+        guard flock(descriptor, LOCK_EX) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        guard try read() == original else { throw Failure.changed }
+        guard data != original else { return }
+        if let original {
+            try Self.replace(original, at: settingsPath.appendingPathExtension("bak"))
+        }
+        guard try read() == original else { throw Failure.changed }
+        try Self.replace(data, at: settingsPath)
+        watcher?.recordWrite(data)
+    }
+
+    private static func replace(_ data: Data, at destination: URL) throws {
+        let temporary = destination.deletingLastPathComponent().appendingPathComponent(".so-tools-\(UUID().uuidString)")
+        let fileManager = FileManager.default
+        defer { try? fileManager.removeItem(at: temporary) }
+        guard fileManager.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]),
+              rename(temporary.path, destination.path) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+    }
+
+    // MARK: - Upgrade from CC Tools
+
+    private static let endpoints = [
+        "Stop": "/hook/stop", "Notification": "/hook/notification",
+        "StopFailure": "/hook/stopfailure", "UserPromptSubmit": "/hook/userpromptsubmit"
+    ]
+    private static let trackers = [
+        "PreToolUse": "/statusline/hook-pre-skill.sh",
+        "UserPromptExpansion": "/statusline/hook-skill-tracker.sh"
+    ]
+    private static let bridges = ["notify-cc-tools.sh", "notify-claude-notify.sh", "notify-osc.sh"]
+
+    private func hasLegacyScript(in settings: Object, root: String) -> Bool {
+        guard let hooks = settings["hooks"] as? Object else { return false }
+        for event in Self.endpoints.keys {
+            for group in hooks[event] as? [Object] ?? [] {
+                for handler in group["hooks"] as? [Object] ?? [] {
+                    guard let command = handler["command"] as? String, let path = Self.scriptPath(command) else { continue }
+                    if Self.bridges.contains(where: { path == root + "/notify/" + $0 }) { return true }
                 }
-            } else {
-                groups = Self.removingHandlers(from: groups, matching: Self.isManagedNotificationHandler)
-                groups.append(["matcher": spec.matcher, "hooks": [["type": "command", "command": notifyTarget]]])
             }
-            hooks[spec.event] = groups
         }
-        Self.removeLegacyHooks(from: &hooks)
-        settings["hooks"] = hooks
-        try writeSettings(settings)
-
-        logger.info("repairManaged completed")
+        return false
     }
 
-    /// Resolve the repo base directory from existing hooks or candidate paths.
-    static func resolveRepoBase(
-        from hooks: [HookConfig],
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
-    ) -> String {
-        // Try to find from existing hook targets
-        for hook in hooks {
-            if hook.type == .command && Self.dedupIdentifier(from: hook.target) == notificationScript {
-                let scriptURL = URL(fileURLWithPath: Self.scriptPath(from: hook.target))
-                // Walk up from script to repo root (script is in statusline/ or notify/)
-                let repo = scriptURL.deletingLastPathComponent().deletingLastPathComponent()
-                if FileManager.default.fileExists(atPath: repo.appendingPathComponent("statusline/statusline.sh").path) {
-                    return repo.path
+    /// Preserve nonstandard groups, siblings, matchers and metadata, including pre-existing empty groups.
+    @discardableResult
+    func removeRetiredHooks(from settings: inout Object) -> Bool {
+        guard var hooks = settings["hooks"] as? Object else { return false }
+        var changed = false
+        for event in Array(Self.endpoints.keys) + Self.trackers.keys {
+            guard let groups = hooks[event] as? [Any], !groups.isEmpty else { continue }
+            let kept = groups.compactMap { item -> Any? in
+                guard var group = item as? Object, let entries = group["hooks"] as? [Any] else { return item }
+                let remaining = entries.filter { entry in
+                    guard let handler = entry as? Object else { return true }
+                    return !isRetired(handler, event: event)
                 }
+                guard remaining.count != entries.count else { return item }
+                changed = true
+                guard !remaining.isEmpty else { return nil }
+                group["hooks"] = remaining
+                return group
             }
+            hooks[event] = kept.isEmpty ? nil : kept
         }
-
-        // Fallback: candidate paths
-        let home = homeDirectory.path
-        let candidates = [
-            "\(home)/AI/so-tools",
-            "\(home)/AI/so-cc-tools",
-            "\(home)/AI/claude-tools",
-        ]
-        for candidate in candidates {
-            if FileManager.default.fileExists(atPath: "\(candidate)/fix-settings.sh") {
-                return candidate
-            }
-        }
-
-        // Last resort
-        return "\(home)/AI/so-tools"
+        if changed { settings["hooks"] = hooks.isEmpty ? nil : hooks }
+        return changed
     }
 
-    // MARK: - Write
-
-    static func notificationHooksPresent(in settings: [String: Any]) -> Bool {
-        managedSpecs.allSatisfy { notificationHandler(in: settings, spec: $0) != nil }
-    }
-
-    /// Shared by the editor toggles and repair logic. Match only this app endpoints.
-    static func isManagedNotificationHandler(_ handler: [String: Any]) -> Bool {
-        if handler["type"] as? String == "command" {
-            return dedupIdentifier(from: handler["command"] as? String ?? "") == notificationScript
+    private func isRetired(_ handler: Object, event: String) -> Bool {
+        if handler["type"] as? String == "command",
+           let command = handler["command"] as? String, let path = Self.scriptPath(command) {
+            if let tracker = Self.trackers[event] { return path.hasSuffix(tracker) }
+            return Self.bridges.contains { path.hasSuffix("/notify/" + $0) }
         }
-        guard handler["type"] as? String == "http",
-              let target = handler["url"] as? String, let url = URLComponents(string: target),
+        guard handler["type"] as? String == "http", let endpoint = Self.endpoints[event],
+              let address = handler["url"] as? String, let url = URLComponents(string: address),
               url.scheme == "http", ["127.0.0.1", "localhost", "[::1]", "::1"].contains(url.host),
-              url.query == nil, url.fragment == nil else { return false }
-        return managedSpecs.contains { $0.path == url.path }
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+              let port = url.port, port == 18765 || port == previousPort else { return false }
+        return url.path == endpoint
     }
 
-    private static func notificationHandler(in settings: [String: Any], spec: ManagedHookSpec, type: HookConfig.HookType? = nil) -> [String: Any]? {
-        let hooks = settings["hooks"] as? [String: Any] ?? [:]
-        for group in hooks[spec.event] as? [[String: Any]] ?? [] {
-            guard ["", ".*"].contains(group["matcher"] as? String ?? "") else { continue }
-            for handler in group["hooks"] as? [[String: Any]] ?? [] where isManagedNotificationHandler(handler) {
-                if let type, handler["type"] as? String != type.rawValue { continue }
-                if handler["type"] as? String == "command"
-                    || URLComponents(string: handler["url"] as? String ?? "")?.path == spec.path {
-                    return handler
-                }
-            }
-        }
-        return nil
-    }
-
-    static func setNotificationHooks(in settings: inout [String: Any], enabled: Bool, port: Int) {
-        var hooks = settings["hooks"] as? [String: Any] ?? [:]
-        for spec in managedSpecs {
-            var groups = removingHandlers(from: hooks[spec.event] as? [[String: Any]] ?? [], matching: isManagedNotificationHandler)
-            if enabled {
-                groups.append(["matcher": spec.matcher, "hooks": [["type": "http", "url": "http://127.0.0.1:\(port)\(spec.path)"]]])
-            }
-            hooks[spec.event] = groups.isEmpty ? nil : groups
-        }
-        settings["hooks"] = hooks.isEmpty ? nil : hooks
-    }
-
-    private static func removingHandlers(from groups: [[String: Any]], matching: ([String: Any]) -> Bool) -> [[String: Any]] {
-        groups.compactMap { group in
-            guard let handlers = group["hooks"] as? [[String: Any]] else { return group }
-            let remaining = handlers.filter { !matching($0) }
-            guard !remaining.isEmpty else { return nil }
-            var result = group
-            result["hooks"] = remaining
-            return result
-        }
-    }
-
-    private static func removeLegacyHooks(from hooks: inout [String: Any]) {
-        for (event, script) in [("PreToolUse", "hook-pre-skill.sh"), ("UserPromptExpansion", "hook-skill-tracker.sh")] {
-            guard let groups = hooks[event] as? [[String: Any]] else { continue }
-            let remaining = removingHandlers(from: groups) { handler in
-                handler["type"] as? String == "command"
-                    && dedupIdentifier(from: handler["command"] as? String ?? "") == script
-            }
-            hooks[event] = remaining.isEmpty ? nil : remaining
-        }
-    }
-
-    func ensureHook(_ config: HookConfig) throws {
-        var settings = try loadSettings()
-        var hooks = settings["hooks"] as? [String: Any] ?? [:]
-
-        let hookEntry: [String: Any]
-        switch config.type {
-        case .http:
-            hookEntry = ["type": "http", "url": config.target]
-        case .command:
-            hookEntry = ["type": "command", "command": config.target]
-        }
-
-        let hookGroup: [String: Any] = [
-            "matcher": config.matcher,
-            "hooks": [hookEntry]
-        ]
-
-        let dedupId = Self.dedupIdentifier(from: config.target)
-
-        if var eventHooks = hooks[config.event] as? [[String: Any]] {
-            eventHooks = Self.removingHandlers(from: eventHooks) { handler in
-                let existing = (handler["url"] as? String) ?? (handler["command"] as? String) ?? ""
-                return handler["type"] as? String == config.type.rawValue
-                    && (config.type == .http ? existing == config.target : Self.dedupIdentifier(from: existing) == dedupId)
-            }
-            eventHooks.append(hookGroup)
-            hooks[config.event] = eventHooks
-        } else {
-            hooks[config.event] = [hookGroup]
-        }
-
-        settings["hooks"] = hooks
-        try writeSettings(settings)
-        logger.info("Ensured hook: \(config.event) → \(config.target)")
-    }
-
-    func uninstallHook(event: String, targetContains: String) throws {
-        var settings = try loadSettings()
-        guard var hooks = settings["hooks"] as? [String: Any],
-              var eventHooks = hooks[event] as? [[String: Any]] else {
-            return
-        }
-
-        let dedupId = Self.dedupIdentifier(from: targetContains)
-
-        eventHooks = Self.removingHandlers(from: eventHooks) { handler in
-            let existing = (handler["url"] as? String) ?? (handler["command"] as? String) ?? ""
-            return targetContains.hasPrefix("http://") || targetContains.hasPrefix("https://")
-                ? existing == targetContains : Self.dedupIdentifier(from: existing) == dedupId
-        }
-
-        if eventHooks.isEmpty {
-            hooks.removeValue(forKey: event)
-        } else {
-            hooks[event] = eventHooks
-        }
-
-        if hooks.isEmpty {
-            settings.removeValue(forKey: "hooks")
-        } else {
-            settings["hooks"] = hooks
-        }
-
-        try writeSettings(settings)
-        logger.info("Uninstalled hook: \(event) containing \(targetContains)")
-    }
-
-    func setStatusLine(_ config: StatusLineConfig?) throws {
-        var settings = try loadSettings()
-
-        if let config {
-            settings["statusLine"] = [
-                "type": "command",
-                "command": config.command,
-                "refreshInterval": config.refreshInterval
-            ]
-        } else {
-            settings.removeValue(forKey: "statusLine")
-        }
-
-        try writeSettings(settings)
-        logger.info("StatusLine \(config != nil ? "enabled" : "disabled")")
-    }
-
-    // MARK: - Backup
-
-    func backupSettings() throws {
-        let bakPath = settingsPath.appendingPathExtension("bak")
-        let fm = FileManager.default
-        if fm.fileExists(atPath: settingsPath.path) {
-            if fm.fileExists(atPath: bakPath.path) {
-                try fm.removeItem(at: bakPath)
-            }
-            try fm.copyItem(at: settingsPath, to: bakPath)
-            logger.info("Backup created: \(bakPath.path)")
-        }
-    }
-
-    // MARK: - Private
-
-    private func readSettings() -> [String: Any]? {
-        do {
-            return try loadSettings()
-        } catch {
-            logger.error("Failed to read settings: \(error)")
-            return nil
-        }
-    }
-
-    private func loadSettings() throws -> [String: Any] {
-        guard FileManager.default.fileExists(atPath: settingsPath.path) else { return [:] }
-        let data = try Data(contentsOf: settingsPath)
-        guard let settings = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              settings["hooks"] == nil || settings["hooks"] is NSNull || settings["hooks"] is [String: Any] else {
-            throw NSError(domain: "CCTools.Settings", code: 1, userInfo: [NSLocalizedDescriptionKey: "设置必须是 JSON 对象，hooks 必须是对象，原文件未改动。"])
-        }
-        return settings
-    }
-
-    private func writeSettings(_ settings: [String: Any]) throws {
-        watcher?.beginSelfWrite()
-        defer { watcher?.endSelfWrite() }
-        let data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys])
-        try FileManager.default.createDirectory(at: settingsPath.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: settingsPath, options: .atomic)
-    }
-
-    static func dedupIdentifier(from target: String) -> String {
-        URL(fileURLWithPath: scriptPath(from: target)).lastPathComponent
-    }
-
-    static func scriptCommand(_ path: String) -> String {
-        "bash '\(path.replacingOccurrences(of: "'", with: "'\\''"))'"
-    }
-
-    private static func scriptPath(from target: String) -> String {
-        var path = target.trimmingCharacters(in: .whitespacesAndNewlines)
-        for prefix in ["bash ", "/bin/bash "] where path.hasPrefix(prefix) {
+    /// Only recognize a complete standalone script invocation, never an arbitrary shell pipeline.
+    private static func scriptPath(_ command: String) -> String? {
+        var path = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["bash ", "/bin/bash ", "sh ", "/bin/sh "] where path.hasPrefix(prefix) {
             path = String(path.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
             break
         }
         if path.hasPrefix("'") && path.hasSuffix("'") {
-            path = String(path.dropFirst().dropLast()).replacingOccurrences(of: "'\\''", with: "'")
+            let body = String(path.dropFirst().dropLast())
+            guard !body.replacingOccurrences(of: "'\\''", with: "").contains("'") else { return nil }
+            path = body.replacingOccurrences(of: "'\\''", with: "'")
         } else if path.hasPrefix("\"") && path.hasSuffix("\"") {
             path = String(path.dropFirst().dropLast())
+            guard !path.contains("\"") else { return nil }
+        } else if path.rangeOfCharacter(from: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "'\";&|<>"))) != nil {
+            return nil
         }
-        return (path as NSString).expandingTildeInPath
+        guard ["/", "~/", "./", "$HOME/", "${HOME}/"].contains(where: path.hasPrefix) else { return nil }
+        return path
     }
 }
