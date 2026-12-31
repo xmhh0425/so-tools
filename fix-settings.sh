@@ -3,8 +3,8 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-app="${SO_TOOLS_APP:-$root/.build/CCTools/Build/Products/${CONFIGURATION:-Debug}/CCTools.app}"
-if [[ ! -x "$app/Contents/MacOS/CCTools" ]]; then
+app="${SO_TOOLS_APP:-$root/.build/SoTools/Build/Products/${CONFIGURATION:-Debug}/So Tools.app}"
+if [[ ! -x "$app/Contents/MacOS/SoTools" ]]; then
   make -C "$root" build-app
 fi
-exec "$app/Contents/MacOS/CCTools" --repair-settings
+exec "$app/Contents/MacOS/SoTools" --repair-settings

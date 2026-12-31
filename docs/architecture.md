@@ -1,6 +1,6 @@
 # 项目架构与维护入口
 
-CC Tools 在菜单栏中管理 Claude Code 设置，状态栏脚本随应用打包，直接读取会话 transcript 中的 Skill 历史。
+So Tools 在菜单栏中管理 Claude Code 设置，状态栏脚本随应用打包，直接读取会话 transcript 中的 Skill 历史。
 
 Chrome WiFi Guard 使用独立 bundle ID、定位授权和登录启动项，目标 macOS 13+。其 `native/main.swift` 根据启动参数作为菜单栏应用或 Native Messaging 进程运行；桥接进程读取辅助程序状态，不自行请求定位授权。扩展只控制加载它的 Chrome 资料。部署及协议边界见 [组件 README](../chrome-wifi-guard/README.md)。
 
@@ -12,8 +12,8 @@ SettingsManager 为命令行和管理窗口提供同一套迁移、修复和原�
 
 | 内容 | 来源 / 位置 |
 |---|---|
-| CC Tools 源码与资源 | `CCTools/CCTools/` |
-| CC Tools 构建 | `.build/CCTools/` |
+| So Tools 源码与资源 | `SoTools/SoTools/` |
+| So Tools 构建 | `.build/SoTools/` |
 | Swift 行为测试程序 | `.build/tests/` |
 | WiFi Guard 源码、策略、扩展公钥 | `chrome-wifi-guard/` |
 | WiFi Guard 构建及联动测试报告 | `chrome-wifi-guard/.build/` |

@@ -10,8 +10,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = Path(os.environ.get('SO_TOOLS_APP', ROOT / '.build/CCTools/Build/Products' /
-                          os.environ.get('CONFIGURATION', 'Debug') / 'CCTools.app'))
+APP = Path(os.environ.get('SO_TOOLS_APP', ROOT / '.build/SoTools/Build/Products' /
+                          os.environ.get('CONFIGURATION', 'Debug') / 'So Tools.app'))
 FIXTURE = ROOT / 'tests/fixtures/settings-mixed.json'
 
 
@@ -101,7 +101,7 @@ class ScriptTests(unittest.TestCase):
             {'type': 'command', 'command': 'bash ~/AI/so-tools/notify/notify-cc-tools.sh'},
         ]}] for event in ['Stop', 'StopFailure', 'UserPromptSubmit', 'Notification']}
         self.settings.write_text(json.dumps({'hooks': hooks, 'theme': 'auto'}))
-        subprocess.run([str(APP / 'Contents/MacOS/CCTools'), '--migrate-settings'],
+        subprocess.run([str(APP / 'Contents/MacOS/SoTools'), '--migrate-settings'],
                        env=self.environment, check=True, capture_output=True, timeout=10)
         self.assertEqual(json.loads(self.settings.read_text()), {'theme': 'auto'})
 

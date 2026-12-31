@@ -1,59 +1,12 @@
 import SwiftUI
 import AppKit
 
-@Observable
-final class AppCoordinator {
-    let settings = SettingsStore()
-    let managementWindow = ManagementWindowController(coordinator: nil)
-
-    init() {
-        managementWindow.setCoordinator(self)
-    }
-}
-
-@main
-enum Main {
-    static func main() {
-        let arguments = CommandLine.arguments.dropFirst()
-        if let mode = arguments.first, ["--repair-settings", "--migrate-settings"].contains(mode) {
-            do {
-                let manager = SettingsManager()
-                let updated = try manager.repairManaged(installStatusLine: mode == "--repair-settings")
-                print(updated ? "已更新配置" : "配置已是最新", manager.settingsPath.path)
-            } catch {
-                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
-                exit(1)
-            }
-            return
-        }
-        CCToolsApp.main()
-    }
-}
-
-struct CCToolsApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-
-    var body: some Scene {
-        Settings {
-            EmptyView()
-        }
-    }
-}
-
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let coordinator = AppCoordinator()
-    private var statusBarController: StatusBarController?
-
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        statusBarController = StatusBarController(coordinator: coordinator)
-    }
-}
-
 final class StatusBarController: NSObject {
-    private static let panelWidth: CGFloat = 328
+    private static let panelWidth = MenuBarView.width
     private let statusItem: NSStatusItem
     private let panel: NSPanel
     private var panelFocusAutoCloser: PanelFocusAutoCloser?
+    private var frameObserver: NSObjectProtocol?
 
     init(coordinator: AppCoordinator) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -68,15 +21,16 @@ final class StatusBarController: NSObject {
         )
 
         super.init()
+        coordinator.dismissMenu = { [weak panel] in panel?.close() }
 
         if let button = statusItem.button {
             let image = NSImage(named: "MenuBarIcon")
-                ?? NSImage(systemSymbolName: "wrench.and.screwdriver.fill", accessibilityDescription: "CC Tools")
+                ?? NSImage(systemSymbolName: "wrench.and.screwdriver.fill", accessibilityDescription: "So Tools")
             image?.isTemplate = true
             image?.size = NSSize(width: 18, height: 18)
             button.image = image
             button.imagePosition = .imageOnly
-            button.toolTip = "CC Tools"
+            button.toolTip = "So Tools"
             button.target = self
             button.action = #selector(togglePopover(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -112,13 +66,17 @@ final class StatusBarController: NSObject {
 
         // Resize panel when SwiftUI content changes
         hostingView.postsFrameChangedNotifications = true
-        NotificationCenter.default.addObserver(
+        frameObserver = NotificationCenter.default.addObserver(
             forName: NSView.frameDidChangeNotification,
             object: hostingView,
             queue: .main
         ) { [weak self] _ in
             self?.resizePanelToContent()
         }
+    }
+
+    deinit {
+        if let frameObserver { NotificationCenter.default.removeObserver(frameObserver) }
     }
 
     @objc private func togglePopover(_ sender: Any?) {
@@ -132,6 +90,7 @@ final class StatusBarController: NSObject {
     private func showPanel() {
         guard let button = statusItem.button, let buttonWindow = button.window else { return }
 
+        resizePanelToContent()
         let buttonFrame = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         let panelSize = panel.frame.size
         let screen = buttonWindow.screen ?? NSScreen.main
@@ -147,7 +106,7 @@ final class StatusBarController: NSObject {
         }
 
         panel.setFrameOrigin(origin)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
     }
 

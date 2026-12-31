@@ -12,6 +12,7 @@ final class SettingsStore {
     private(set) var needsMigration = false
     private(set) var conflict = false
     private(set) var errorMessage: String?
+    private var disabledLine: SettingsManager.Object?
     var draft = "{}"
     var autoFixOnDrift: Bool {
         didSet { defaults.set(autoFixOnDrift, forKey: "autoFixOnDrift") }
@@ -31,11 +32,32 @@ final class SettingsStore {
     var isDirty: Bool { draft != (baseline.map { String(decoding: $0, as: UTF8.self) } ?? "{}") }
     var parsedDraft: SettingsManager.Object? { try? SettingsManager.decode(Data(draft.utf8)) }
     var canRepair: Bool { !isDirty && !conflict }
+    var message: String? {
+        if conflict { return SettingsManager.Failure.changed.errorDescription }
+        if parsedDraft == nil { return SettingsManager.Failure.invalid.errorDescription }
+        if let errorMessage { return errorMessage }
+        if needsMigration { return "检测到旧配置。迁移会备份文件、清理旧版 Hook 并更新状态栏路径。" }
+        return nil
+    }
+
     var summary: String {
         if conflict { return "配置有冲突" }
         if errorMessage != nil || statusLine == .invalid { return "请检查配置" }
         if needsMigration { return "有旧配置待迁移" }
         return "状态栏 · " + statusLine.label
+    }
+
+    var draftLine: SettingsManager.Object? { parsedDraft?["statusLine"] as? SettingsManager.Object }
+
+    func toggleStatusLine(_ enabled: Bool) {
+        updateDraft { draft in
+            if enabled {
+                if let disabledLine { draft["statusLine"] = disabledLine }
+                else { manager.enableStatusLine(in: &draft) }
+            } else {
+                disabledLine = draft.removeValue(forKey: "statusLine") as? SettingsManager.Object
+            }
+        }
     }
 
     func updateDraft(_ change: (inout SettingsManager.Object) -> Void) {
@@ -70,6 +92,7 @@ final class SettingsStore {
     }
 
     private func load(_ data: Data?) {
+        disabledLine = nil
         baseline = data
         draft = data.map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         conflict = false

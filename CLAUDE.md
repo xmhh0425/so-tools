@@ -11,8 +11,8 @@ make help   # 统一入口及可选变量
 make check  # 全项目语法、回归测试及应用构建
 make build  # 构建两个应用，不安装
 
-# CC Tools macOS app — Xcode 构建，零外部依赖，目标 macOS 14.0+
-open CCTools/CCTools.xcodeproj
+# So Tools macOS app — Xcode 构建，零外部依赖，目标 macOS 14.0+
+open SoTools/SoTools.xcodeproj
 # ⌘R 运行
 
 # Shell 脚本依赖：bash、jq

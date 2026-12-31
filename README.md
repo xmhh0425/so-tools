@@ -2,7 +2,7 @@
 
 Claude Code 与本机工作流实用工具集。
 
-[CC Tools](CCTools/) 管理 Claude Code 配置、内置状态栏和外部配置变更。Chrome WiFi Guard 按当前 WiFi 限制指定 Chrome 资料的新网页请求。
+[So Tools](SoTools/) 管理 Claude Code 配置、内置状态栏和外部配置变更。Chrome WiFi Guard 按当前 WiFi 限制指定 Chrome 资料的新网页请求。
 
 ### [状态栏](statusline/) (statusline)
 
@@ -28,7 +28,7 @@ cd ~/AI/so-tools
 make build
 ```
 
-CC Tools 构建产物位于 `.build/CCTools/Build/Products/Debug/CCTools.app`，Chrome WiFi Guard 的构建产物位于 `chrome-wifi-guard/.build/`。`make build` 只构建；WiFi Guard 的安装、定位授权和扩展加载见 [组件说明](chrome-wifi-guard/README.md)。
+So Tools 构建产物位于 `.build/SoTools/Build/Products/Debug/So Tools.app`，Chrome WiFi Guard 的构建产物位于 `chrome-wifi-guard/.build/`。`make build` 只构建；WiFi Guard 的安装、定位授权和扩展加载见 [组件说明](chrome-wifi-guard/README.md)。
 
 通过菜单栏 → 打开管理中心 → 迁移旧配置，清理旧版 CC Tools 事件处理器并迁移原有状态栏。若还需启用状态栏，运行 `bash fix-settings.sh`。
 
@@ -42,17 +42,17 @@ CC Tools 构建产物位于 `.build/CCTools/Build/Products/Debug/CCTools.app`，
 make help              # 查看全部入口
 make check             # 语法检查、全部本地测试和两个应用的构建
 make test-shell        # 配置迁移、修复和状态栏
-make test-app          # CC Tools Swift 行为测试
+make test-app          # So Tools Swift 行为测试
 make test-wifi         # 扩展规则和真实 Native Messaging 程序
 make test-integration  # 独立运行：隔离 Chrome 资料中的网页请求测试
 ```
 
-`make check` 不安装应用、不修改真实 Claude Code 配置，也不操作当前 Chrome 资料。浏览器联动测试额外需要 Python Playwright、websockets 和 Chrome for Testing；可用 `make test-integration BROWSER='/path/to/browser'` 指定浏览器。`CONFIGURATION=Release` 可切换 CC Tools 构建配置，`PYTHON` 和 `NODE` 可指定解释器。
+`make check` 不安装应用、不修改真实 Claude Code 配置，也不操作当前 Chrome 资料。浏览器联动测试额外需要 Python Playwright、websockets 和 Chrome for Testing；可用 `make test-integration BROWSER='/path/to/browser'` 指定浏览器。`CONFIGURATION=Release` 可切换 So Tools 构建配置，`PYTHON` 和 `NODE` 可指定解释器。
 
 ## 依赖
 
 - bash、jq（必需）
-- [CCTools](CCTools/) macOS app（推荐，需要 macOS 14.0+）
+- [SoTools](SoTools/) macOS app（推荐，需要 macOS 14.0+）
 - Chrome WiFi Guard：macOS 13.0+、Chrome；构建需要 Swift / Xcode 工具链和 Python 3，测试额外使用 Node、Python Playwright 与 websockets
 
 ## License
